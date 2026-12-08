@@ -1175,3 +1175,48 @@ export const carrierPartners = mysqlTable('carrier_partners', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+// ---------------------------------------------------------------------------
+//  v1.2 market — market studies from uploaded order exports (aggregates only)
+// ---------------------------------------------------------------------------
+
+/** One uploaded order export and its analysis. Aggregates only: never customer names, phones or addresses. */
+export const marketStudies = mysqlTable(
+  'market_studies',
+  {
+    id: id(),
+    name: varchar({ length: 160 }).notNull(),
+    sourceFileName: varchar({ length: 255 }).notNull(),
+    periodStart: date({ mode: 'string' }),
+    periodEnd: date({ mode: 'string' }),
+    orderCount: int().notNull().default(0),
+    status: varchar({ length: 20 }).notNull().default('READY'),
+    summary: jsonOf<Record<string, unknown>>().notNull(), // MarketSummary (modules/market/market.types.ts)
+    createdById: ref().references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('mstudy_created_idx').on(t.createdAt)],
+);
+
+/** Launch workflow board of a study: tasks generated from the recommendation plus custom ones. */
+export const marketLaunchTasks = mysqlTable(
+  'market_launch_tasks',
+  {
+    id: id(),
+    studyId: ref().notNull().references(() => marketStudies.id, { onDelete: 'cascade' }),
+    phase: varchar({ length: 20 }).notNull(), // RESCUE | SETUP | WEEKS_1_2 | WEEKS_3_6 | WEEKS_7_12
+    title: varchar({ length: 200 }).notNull(),
+    detail: text(),
+    templateKey: varchar({ length: 60 }), // generated tasks: i18n key so the portal can show them in either language
+    templateParams: jsonOf<Record<string, string | number> | null>(),
+    ownerRole: varchar({ length: 40 }),
+    dueDate: date({ mode: 'string' }),
+    status: varchar({ length: 10 }).notNull().default('TODO'), // TODO | DOING | DONE
+    sort: int().notNull().default(0),
+    updatedById: ref().references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('mtask_study_idx').on(t.studyId, t.phase, t.sort)],
+);

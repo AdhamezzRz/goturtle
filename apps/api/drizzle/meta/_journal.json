@@ -22,6 +22,13 @@
       "when": 1794500000000,
       "tag": "0002_brand_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1795000008000,
+      "tag": "0008_v1_2_market",
+      "breakpoints": true
     }
   ]
 }
