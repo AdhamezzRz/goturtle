@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { PageQuery } from '../../common/pagination';
 
 export class CreateApiKeyDto {
@@ -15,6 +16,34 @@ export class CreateApiKeyDto {
   @ArrayMaxSize(50)
   @IsString({ each: true })
   scopes!: string[];
+
+  // v1.2 security
+  @ApiPropertyOptional({ example: 365, description: 'Days until the key stops working (omit for no expiry)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(730)
+  expiresInDays?: number;
+}
+
+// v1.2 security
+export class RotateApiKeyDto {
+  @ApiPropertyOptional({ example: 24, description: 'Hours the old key keeps working (default: security setting apiKeyOverlapHours; 0 = stops now)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(720)
+  overlapHours?: number;
+
+  @ApiPropertyOptional({ description: 'Days until the new key expires (omit for no expiry)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(730)
+  expiresInDays?: number;
 }
 
 export class ApiKeysQueryDto extends PageQuery {
