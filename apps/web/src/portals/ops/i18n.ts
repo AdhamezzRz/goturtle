@@ -35,6 +35,10 @@ registerDictionary({
   'ops.nav.claims': { en: 'Claims', ar: 'المطالبات' },
   'ops.nav.partners': { en: 'Partner carriers', ar: 'شركات الشحن الشريكة' },
   'ops.nav.forecast': { en: 'Demand forecast', ar: 'توقع الطلب' },
+  // v1.2 growth
+  'ops.nav.growthApplications': { en: 'Brand applications', ar: 'طلبات التجار' },
+  'ops.nav.growthRecruitment': { en: 'Hero recruitment', ar: 'تعيين المناديب' },
+  'ops.nav.growthReferrals': { en: 'Referrals', ar: 'الدعوات' },
   'ops.nav.advances': { en: 'Early payouts & advances', ar: 'الدفعات المبكرة والسلف' },
   'ops.nav.collections': { en: 'Digital collections', ar: 'التحصيل الإلكتروني' },
   'ops.nav.system': { en: 'System & jobs', ar: 'النظام والمهام' },
