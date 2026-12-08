@@ -91,7 +91,7 @@ export function Money2SettingsForm({ row }: { row: Row }) {
   );
   const text = (k: K, ltr = false, placeholder?: string) => (
     <Field label={k.startsWith('etaIssuer') || ['etaActivityCode', 'etaBranchCity', 'etaBranchStreet', 'etaBranchBuilding'].includes(k) ? t(`m2.eta.f.${k}`) : label(k)} error={errors[k]}>
-      {(id) => <Input id={id} dir={ltr ? 'ltr' : undefined} value={v[k] as string} placeholder={placeholder} onChange={(e) => set(k, e.target.value as never)} maxLength={200} />}
+      {(id) => <Input id={id} dir={ltr ? 'ltr' : 'auto'} value={v[k] as string} placeholder={placeholder} onChange={(e) => set(k, e.target.value as never)} maxLength={200} />}
     </Field>
   );
   const select = (k: K, options: Array<{ value: string; label: string }>) => (
@@ -120,7 +120,7 @@ export function Money2SettingsForm({ row }: { row: Row }) {
         {section(t('m2.set.cashouts'), <>
           {bool('cashoutEnabled')}
           {select('cashoutMode', (['BATCH', 'INSTANT'] as const).map((m) => ({ value: m, label: t(`m2.set.f.cashoutMode.${m}`) })))}
-          {select('cashoutProvider', [{ value: 'manual', label: 'manual' }, { value: 'console', label: 'console (sandbox)' }])}
+          {select('cashoutProvider', [{ value: 'manual', label: t('m2.set.provider.manual') }, { value: 'console', label: t('m2.set.provider.console') }])}
           {egp('cashoutMinCents')}
           {egp('cashoutFeeFlatCents')}
           {pctField('cashoutFeeBp')}

@@ -28,8 +28,9 @@ function Inner() {
   const { t } = useI18n();
   const zones = useZones();
   const [f, setF] = useQueryState({ tab: 'windows', zoneId: '', day: cairoToday(), from: cairoToday(-29), to: cairoToday() });
-  const zoneId = f.zoneId || zones.data?.[0]?.id || '';
   const list = useQuery({ queryKey: ['m2', 'slots', 'enabled'], queryFn: () => api<{ enabled: boolean; data: DeliverySlotRow[] }>('/time-slots') });
+  // Default to the first zone that already has windows (else the first zone).
+  const zoneId = f.zoneId || zones.data?.find((z) => list.data?.data.some((s) => s.zoneId === z.id))?.id || zones.data?.[0]?.id || '';
   const tab = (['windows', 'board', 'report'].includes(f.tab) ? f.tab : 'windows') as 'windows' | 'board' | 'report';
   return (
     <div>

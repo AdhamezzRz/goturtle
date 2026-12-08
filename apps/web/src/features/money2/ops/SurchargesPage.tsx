@@ -51,9 +51,9 @@ function Inner() {
   const policy = q.data?.policy;
   const when = (r: SurchargeRuleRow) => {
     const parts: string[] = [];
-    if (r.dateFrom || r.dateTo) parts.push(`${r.dateFrom ?? '…'} → ${r.dateTo ?? '…'}`);
+    if (r.dateFrom || r.dateTo) parts.push(`\u2066${r.dateFrom ?? '…'} → ${r.dateTo ?? '…'}\u2069`); // left-to-right even in Arabic
     if (r.weekdays?.length) parts.push(r.weekdays.map((d) => t(`m2.weekday.${d}`)).join('، '));
-    if (r.hourFrom !== null && r.hourTo !== null) parts.push(`${String(r.hourFrom).padStart(2, '0')}:00–${String(r.hourTo).padStart(2, '0')}:00`);
+    if (r.hourFrom !== null && r.hourTo !== null) parts.push(`\u2066${String(r.hourFrom).padStart(2, '0')}:00–${String(r.hourTo).padStart(2, '0')}:00\u2069`);
     return parts.length ? parts.join(' · ') : t('m2.allDay');
   };
   const where = (r: SurchargeRuleRow) => {
@@ -99,7 +99,7 @@ function Inner() {
       {policy && (
         <p className="mb-3 text-sm text-ink-500">{t('m2.sur.policy', { stacking: t(`m2.sur.stacking.${policy.stacking}`), cap: policy.capCents ? money(policy.capCents) : policy.capBp ? `${num(policy.capBp / 100)}%` : t('m2.sur.noCap') })}</p>
       )}
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px]">
         <div className="min-w-0">
           <DataTable
             columns={columns}

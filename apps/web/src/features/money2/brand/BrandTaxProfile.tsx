@@ -50,7 +50,7 @@ export function BrandTaxProfile({ brandId, canEdit: canEditProp }: { brandId?: s
         <Field label={t('m2.eta.receiverType')}>{(id) => <Select id={id} disabled={!canEdit} value={v.receiverType} onChange={(e) => setV((s) => ({ ...s, receiverType: e.target.value as EtaReceiverType }))} options={(['B', 'P', 'F'] as const).map((r) => ({ value: r, label: t(`m2.eta.receiver.${r}`) }))} />}</Field>
         {shown.map((k) => (
           <Field key={k} label={t(`m2.eta.f.${k}`)}>
-            {(id) => <Input id={id} disabled={!canEdit} dir={['taxRegistrationNumber', 'nationalId', 'postalCode', 'email', 'buildingNumber'].includes(k) ? 'ltr' : undefined} inputMode={k === 'taxRegistrationNumber' || k === 'nationalId' ? 'numeric' : undefined} value={v[k]} onChange={(e) => setV((s) => ({ ...s, [k]: e.target.value }))} maxLength={k === 'legalName' || k === 'street' ? 200 : 100} />}
+            {(id) => <Input id={id} disabled={!canEdit} dir={['taxRegistrationNumber', 'nationalId', 'postalCode', 'email', 'buildingNumber'].includes(k) ? 'ltr' : 'auto'} inputMode={k === 'taxRegistrationNumber' || k === 'nationalId' ? 'numeric' : undefined} value={v[k]} onChange={(e) => setV((s) => ({ ...s, [k]: e.target.value }))} maxLength={k === 'legalName' || k === 'street' ? 200 : 100} />}
           </Field>
         ))}
       </div>

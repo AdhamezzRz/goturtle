@@ -28,6 +28,8 @@ function categorySql() {
     when ${ledgerTransactions.reference} like 'shift:%' then 'shift'
     when ${ledgerTransactions.reference} like 'salary:%' then 'salary'
     when ${ledgerTransactions.reference} like 'payout:%' then 'payout'
+    when ${ledgerTransactions.reference} like 'cashout:%' then 'payout' -- v1.2 money: hero cash-outs are money paid out, not earnings
+    when ${ledgerTransactions.reference} like 'heroadvance:%' then 'advance' -- v1.2 money: advance repayments are deductions
     when ${courierAdjustments.type} is not null then lower(${courierAdjustments.type})
     when ${ledgerTransactions.kind} = 'COURIER_EARNING' then 'other_earning'
     else 'other' end`;

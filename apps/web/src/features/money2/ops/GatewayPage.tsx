@@ -32,9 +32,9 @@ function Readiness() {
   if (!r) return null;
   const failing = r.checks.filter((c) => !c.ok).length;
   return (
-    <Card className="h-fit">
+    <Card className="h-fit min-w-0">
       <CardHeader
-        title={<span className="inline-flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-turtle-600" />{r.ready ? t('m2.gw.ready') : t('m2.gw.notReady', { n: num(failing) })}</span>}
+        title={<span className="flex items-start gap-2 whitespace-normal"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-turtle-600" />{r.ready ? t('m2.gw.ready') : t('m2.gw.notReady', { n: num(failing) })}</span>}
         actions={<Badge tone={r.mode === 'live' ? 'success' : 'warning'} dot>{t(`m2.gw.mode.${r.mode}`)}</Badge>}
       />
       <ul className="mt-3 space-y-2">
@@ -43,7 +43,7 @@ function Readiness() {
             {c.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-turtle-600" /> : <CircleX className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />}
             <span className="min-w-0">
               <span className={cn('block font-medium', c.ok ? 'text-ink-800 dark:text-ink-100' : 'text-ink-900 dark:text-white')}>{t(`m2.gw.check.${c.key}`)}</span>
-              <Ltr className="block max-w-full truncate text-xs text-ink-500">{c.detail}</Ltr>
+              <bdi className="block max-w-full truncate text-xs text-ink-500">{checkDetail(c.detail, t)}</bdi>
             </span>
           </li>
         ))}
@@ -79,8 +79,8 @@ function Inner() {
     { key: 'tx', header: t('m2.gw.txId'), cell: (x) => <div><Ltr className="font-mono text-xs font-semibold">{x.providerTxId}</Ltr><p className="text-xs text-ink-500">{dateTime(x.createdAt)}</p></div> },
     { key: 'kind', header: t('m2.gw.kind'), cell: (x) => <span className="inline-flex flex-wrap items-center gap-1">{t(`m2.gw.kind.${x.kind}`)}{x.mode === 'test' && <Badge tone="neutral">{t('m2.gw.mode.test')}</Badge>}</span> },
     { key: 'order', header: t('m2.gw.shipment'), hideBelow: 'md', cell: (x) => (x.trackingNumber ? <Ltr className="font-mono text-xs">{x.trackingNumber}</Ltr> : <span className="text-ink-300">—</span>) },
-    { key: 'amount', header: t('m2.amount'), align: 'end', cell: (x) => <Amount cents={x.kind === 'PAYMENT' ? x.amountCents : -x.amountCents} className={cn('font-semibold', !x.success && 'text-ink-400 line-through')} /> },
-    { key: 'outcome', header: t('m2.gw.outcome'), hideBelow: 'lg', cell: (x) => <span className="text-sm text-ink-600 dark:text-ink-300">{x.success ? t('m2.gw.success') : t('m2.gw.declined')}{x.outcome ? <Ltr className="ms-1 text-xs text-ink-400">({x.outcome})</Ltr> : null}</span> },
+    { key: 'amount', header: t('m2.amount'), align: 'end', cell: (x) => <Amount cents={x.kind === 'PAYMENT' ? x.amountCents : -x.amountCents} className={cn('whitespace-nowrap font-semibold', !x.success && 'text-ink-400 line-through')} /> },
+    { key: 'outcome', header: t('m2.gw.outcome'), hideBelow: 'lg', cell: (x) => <span className="text-sm text-ink-600 dark:text-ink-300">{x.success ? t('m2.gw.success') : t('m2.gw.declined')}{x.outcome ? <Ltr className="mx-1 text-xs text-ink-400">({x.outcome})</Ltr> : null}</span> },
     { key: 'recon', header: t('m2.gw.recon'), cell: (x) => <M2State value={x.reconStatus} /> },
   ];
   return (
@@ -90,7 +90,7 @@ function Inner() {
         subtitle={t('m2.gw.subtitle')}
         actions={can('finance.manage') ? <Button variant="outline" icon={<RefreshCw className="h-4 w-4" />} loading={reconcile.isPending} onClick={() => reconcile.mutate()}>{t('m2.gw.reconcile')}</Button> : null}
       />
-      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_360px]">
         <div className="min-w-0">
           <Tabs className="mb-4" value={f.recon} onChange={(v) => setF({ recon: v, page: '1' })} tabs={RECON.map((s) => ({ value: s, label: s === 'ALL' ? t('m2.all') : t(`m2.state.${s}`), count: s === 'ALL' ? total : counts[s] ?? 0 }))} />
           <FilterBar
@@ -114,8 +114,8 @@ function Inner() {
             mobileCard={(x) => (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2"><Ltr className="font-mono text-xs font-semibold">{x.providerTxId}</Ltr><M2State value={x.reconStatus} /></div>
-                <div className="flex items-center justify-between gap-2"><span className="text-sm">{t(`m2.gw.kind.${x.kind}`)}{x.trackingNumber ? <Ltr className="ms-1 font-mono text-xs text-ink-500">{x.trackingNumber}</Ltr> : null}</span><Amount cents={x.kind === 'PAYMENT' ? x.amountCents : -x.amountCents} className="font-semibold" /></div>
-                {x.reconNote && x.reconStatus === 'MISMATCH' && <p className="text-xs text-red-600">{x.reconNote}</p>}
+                <div className="flex items-center justify-between gap-2"><span className="text-sm">{t(`m2.gw.kind.${x.kind}`)}{x.trackingNumber ? <Ltr className="mx-1 font-mono text-xs text-ink-500">{x.trackingNumber}</Ltr> : null}</span><Amount cents={x.kind === 'PAYMENT' ? x.amountCents : -x.amountCents} className="font-semibold" /></div>
+                {x.reconNote && x.reconStatus === 'MISMATCH' && <p className="text-xs text-red-600">{reconNoteText(x.reconNote, t)}</p>}
               </div>
             )}
             footer={list.data && list.data.meta.totalPages > 1 ? <Pagination page={list.data.meta.page} totalPages={list.data.meta.totalPages} total={list.data.meta.total} onPage={(p) => setF({ page: String(p) })} /> : null}
@@ -166,12 +166,12 @@ function TxDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           </div>
           <DescriptionList
             items={[
-              { label: t('m2.gw.outcome'), value: <span>{x.success ? t('m2.gw.success') : t('m2.gw.declined')}{x.outcome ? <Ltr className="ms-1 text-xs text-ink-500">({x.outcome})</Ltr> : null}</span> },
+              { label: t('m2.gw.outcome'), value: <span>{x.success ? t('m2.gw.success') : t('m2.gw.declined')}{x.outcome ? <Ltr className="mx-1 text-xs text-ink-500">({x.outcome})</Ltr> : null}</span> },
               { label: t('m2.date'), value: dateTime(x.createdAt) },
               ...(x.order ? [{ label: t('m2.gw.shipment'), value: <Link to={`/ops/orders/${x.order.id}`} className="ltr inline-block font-mono text-turtle-700 hover:underline dark:text-turtle-300">{x.order.trackingNumber}</Link> }] : []),
               ...(x.parentTxId ? [{ label: t('m2.gw.kind.PAYMENT'), value: <Ltr className="font-mono">{x.parentTxId}</Ltr> }] : []),
               ...(x.ledgerReference ? [{ label: 'Ledger', value: <Ltr className="break-all font-mono text-xs">{x.ledgerReference}</Ltr>, full: true }] : []),
-              ...(x.reconNote ? [{ label: t('m2.gw.recon'), value: x.reconNote, full: true }] : []),
+              ...(x.reconNote ? [{ label: t('m2.gw.recon'), value: reconNoteText(x.reconNote, t), full: true }] : []),
             ]}
           />
           {x.children.length > 0 && (
@@ -206,4 +206,35 @@ function TxDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       <ReasonDialog open={dialog === 'resolve'} onClose={() => setDialog(null)} title={t('m2.gw.resolve')} loading={act.isPending} confirmLabel={t('m2.gw.resolve')} onConfirm={(note) => act.mutate({ path: 'resolve', body: { note } })} />
     </Drawer>
   );
+}
+
+type Translate = (key: string, vars?: Record<string, string | number>) => string;
+
+/** Known server reconciliation notes in the viewer's language (anything else, e.g. a finance note, as written). */
+const NOTES: Record<string, string> = {
+  'Money received for no known payment link': 'noLink',
+  'Still pending after a day': 'pendingDay',
+  'Unsuccessful — nothing to book': 'unsuccessful',
+  'Paid late, refunded': 'paidLateRefunded',
+  'Paid after the order moved on — refund or settle it': 'paidLate',
+  'Paid at the gateway but not in the ledger': 'notBooked',
+  'Refund of a late payment': 'lateRefund',
+  'Refunded at the gateway but not in the ledger (made outside GoTurtle?)': 'refundOutside',
+  'Ledger reversal missing': 'reversalMissing',
+};
+function reconNoteText(note: string, t: Translate): string {
+  return NOTES[note] ? t(`m2.gw.note.${NOTES[note]}`) : note;
+}
+
+/** Readiness check details: env names and URLs stay as they are, the plain words are translated. */
+function checkDetail(detail: string, t: Translate): string {
+  if (detail === 'missing' || detail === 'set') return t(`m2.gw.detail.${detail}`);
+  if (detail === 'not run since start') return t('m2.gw.detail.notRun');
+  let m = /^(test|live) key$/.exec(detail);
+  if (m) return t('m2.gw.detail.keyMode', { mode: t(`m2.gw.mode.${m[1]}`) });
+  m = /^platform in (test|live) mode$/.exec(detail);
+  if (m) return t('m2.gw.detail.platformMode', { mode: t(`m2.gw.mode.${m[1]}`) });
+  m = /^(\d+) open$/.exec(detail);
+  if (m) return t('m2.gw.detail.open', { n: m[1] });
+  return detail;
 }

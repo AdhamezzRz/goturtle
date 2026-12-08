@@ -22,8 +22,16 @@ export function HeroMoneyLinks() {
         to="/hero/advance"
         icon={<HandCoins className="h-5 w-5" />}
         label={t('m2.hero.advanceLink')}
-        hint={open?.status === 'ACTIVE' ? t('m2.hero.advanceOpen') : t('m2.hero.advanceHint')}
-        value={<Amount cents={open?.status === 'ACTIVE' ? open.outstandingCents : adv.data?.eligibility.limitCents ?? 0} />}
+        hint={
+          open?.status === 'ACTIVE' ? t('m2.hero.advanceOpen')
+            : open ? t('m2.hero.advancePending')
+              : adv.data?.eligibility.eligible ? t('m2.hero.advanceHint') : t('m2.adv.notEligible')
+        }
+        value={
+          open?.status === 'ACTIVE' ? <Amount cents={open.outstandingCents} />
+            : open ? <Amount cents={open.amountCents} />
+              : adv.data?.eligibility.eligible ? <Amount cents={adv.data.eligibility.limitCents} /> : '—'
+        }
       />
     </div>
   );

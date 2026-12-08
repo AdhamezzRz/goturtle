@@ -404,7 +404,7 @@ function AdvanceDrawer({ a, onClose }: { a: HeroAdvance | null; onClose: () => v
                 {a.statement.map((l) => (
                   <li key={l.id} className="flex items-center justify-between gap-2 px-3 py-2">
                     <span className="min-w-0 truncate">{l.source === 'EARNING' ? t('m2.adv.source.EARNING', { tn: l.trackingNumber ?? '' }) : t(`m2.adv.source.${l.source}`)} <span className="text-xs text-ink-400">· {dateOnly(l.createdAt)}</span></span>
-                    <span className="shrink-0 text-end"><Amount cents={-l.amountCents} className="font-medium" /> <span className="text-xs text-ink-400">→ <Amount cents={l.balanceAfterCents} /></span></span>
+                    <span className="shrink-0 text-end"><Amount cents={-l.amountCents} className="font-medium" /> <span className="text-xs text-ink-400"><span className="inline-block rtl:rotate-180">→</span> <Amount cents={l.balanceAfterCents} /></span></span>
                   </li>
                 ))}
               </ul>

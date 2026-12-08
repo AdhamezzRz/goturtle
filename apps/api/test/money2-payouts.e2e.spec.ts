@@ -126,6 +126,7 @@ describe('Money v1.2 — hero cash-outs (e2e)', () => {
       await setMoney2(t, { cashoutFeeFlatCents: 200, cashoutFeeBp: 100 });
       const { hero, method } = await funded(60_000);
       const c0 = await clearing(t);
+      const earned0 = (await hero.agent.get(`${API}/hero/me/earnings`)).body.totals;
       const res = await request(hero, { amountCents: 25_000, idempotencyKey: 'tap-0001-abc' });
       expect(res.status).toBe(201);
       expect(res.body).toMatchObject({ status: 'REQUESTED', mode: 'BATCH', amountCents: 25_000, feeCents: 450, netCents: 24_550, methodType: 'VODAFONE_CASH', duplicate: false });
@@ -143,6 +144,10 @@ describe('Money v1.2 — hero cash-outs (e2e)', () => {
 
       const b = (await hero.agent.get(`${API}/hero/cashouts/balance`)).body;
       expect(b).toMatchObject({ availableCents: 35_000, inTransitCents: 25_000, openCashouts: 1 });
+      // The earnings statement shows the cash-out as money paid out, not as negative earnings.
+      const earned1 = (await hero.agent.get(`${API}/hero/me/earnings`)).body.totals;
+      expect(earned1.earnedCents).toBe(earned0.earnedCents);
+      expect(earned1.paidOutCents).toBe(earned0.paidOutCents + 25_000);
       const list = await hero.agent.get(`${API}/hero/cashouts`);
       expect(list.body.data).toHaveLength(1);
       await setMoney2(t, { cashoutFeeFlatCents: 0, cashoutFeeBp: 0 });
