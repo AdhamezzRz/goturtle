@@ -19,8 +19,9 @@ import {
   RejectReturnDto, ReturnDecisionDto, ReturnListQuery, ReturnPolicyDto, ReturnPolicyQuery,
 } from './customer-experience.dto';
 
-const CUSTOMER_LIMIT = { default: { limit: 10, ttl: 60_000 } };
-const CUSTOMER_READ = { default: { limit: 60, ttl: 60_000 } };
+/** Per IP and route. Mobile carriers put many customers behind one address, so this is a flood guard, not a per-person quota. */
+const CUSTOMER_LIMIT = { default: { limit: 30, ttl: 60_000 } };
+const CUSTOMER_READ = { default: { limit: 120, ttl: 60_000 } };
 
 // ---------------------------------------------------------------------------
 //  Customer (tracking page)
