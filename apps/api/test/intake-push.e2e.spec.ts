@@ -166,11 +166,13 @@ describe('Web Push (e2e, stubbed sender)', () => {
     await events.emitAsync(DomainEvents.OrderStatusChanged, { orderId: 'ord2', trackingNumber: 'GT0002', brandId: brand.brandId, courierId: null, from: 'RETURN_OUT', to: 'RETURNED', actorType: 'COURIER', at: new Date() });
     await events.emitAsync(DomainEvents.OrderStatusChanged, { orderId: 'ord3', trackingNumber: 'GT0003', brandId: brand.brandId, courierId: null, from: 'OUT_FOR_DELIVERY', to: 'DELIVERED', actorType: 'COURIER', at: new Date() });
     expect(await waitFor(() => stub.to(ep).length >= 2)).toBe(true);
-    const [failed, returned] = stub.to(ep);
+    // The two pushes are sent concurrently, so pick them by order id rather than arrival order.
+    const failed = stub.to(ep).find((x) => x.payload.url === '/brand/orders/ord1')!;
+    const returned = stub.to(ep).find((x) => x.payload.url === '/brand/orders/ord2')!;
     expect(failed.payload).toMatchObject({ url: '/brand/orders/ord1', tag: 'order-ord1' });
     expect(String(failed.payload.body)).toContain('GT0001');
     expect(String(failed.payload.body)).toMatch(/رفض|refused/);
-    expect(returned.payload.url).toBe('/brand/orders/ord2');
+    expect(returned).toBeDefined();
     // Another brand's owner hears nothing.
     expect(stub.sent.filter((x) => String(x.payload.body).includes('GT0001'))).toHaveLength(1);
     expect(stub.to(ep)).toHaveLength(2); // DELIVERED is not pushed
