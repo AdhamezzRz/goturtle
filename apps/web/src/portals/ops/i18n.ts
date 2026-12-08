@@ -7,6 +7,7 @@ registerDictionary({
   'ops.nav.dashboard': { en: 'Dashboard', ar: 'لوحة التحكم' },
   'ops.nav.live': { en: 'Control tower', ar: 'برج المراقبة' },
   'ops.nav.analytics': { en: 'Analytics', ar: 'التحليلات' },
+  'ops.nav.market': { en: 'Market', ar: 'السوق' }, // v1.2 market
   'ops.nav.group.operations': { en: 'Operations', ar: 'العمليات' },
   'ops.nav.orders': { en: 'Orders', ar: 'الطلبات' },
   'ops.nav.pickups': { en: 'Pickups', ar: 'الاستلامات' },

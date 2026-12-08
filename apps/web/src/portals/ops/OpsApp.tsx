@@ -4,6 +4,7 @@ import {
   Banknote, BarChart3, Bike, Boxes, Building2, CalendarClock, Cog, FileClock, Headphones, LayoutDashboard, Map, Network,
   PackageSearch, Plug, Radar, ReceiptText, ScanLine, Server, Tags, Truck, Users, UserSquare2, Wallet,
   ShieldCheck, FileWarning, Handshake, TrendingUp, HandCoins, QrCode,
+  Store, // v1.2 market
 } from 'lucide-react';
 import { AppShell, type NavGroup } from '@/components/layout/AppShell';
 import { PageLoader } from '@/components/ui';
@@ -52,6 +53,8 @@ const p = {
   Collections: lazy(() => import('./pages/finance/CollectionsPage')),
   Partners: lazy(() => import('./pages/partners/PartnersPage')),
   Forecast: lazy(() => import('./pages/forecast/ForecastPage')),
+  Market: lazy(() => import('@/features/market/MarketListPage')), // v1.2 market
+  MarketStudy: lazy(() => import('@/features/market/StudyPage')), // v1.2 market
 };
 
 export default function OpsApp() {
@@ -62,6 +65,7 @@ export default function OpsApp() {
         { to: '/ops', end: true, label: t('ops.nav.dashboard'), icon: <LayoutDashboard /> },
         { to: '/ops/live', label: t('ops.nav.live'), icon: <Radar />, permission: 'couriers.track' },
         { to: '/ops/analytics', label: t('ops.nav.analytics'), icon: <BarChart3 />, permission: 'analytics.read' },
+        { to: '/ops/market', label: t('ops.nav.market'), icon: <Store />, permission: 'analytics.read' }, // v1.2 market
       ],
     },
     {
@@ -162,6 +166,8 @@ export default function OpsApp() {
           <Route path="finance/collections" element={<p.Collections />} />
           <Route path="partners" element={<p.Partners />} />
           <Route path="forecast" element={<p.Forecast />} />
+          <Route path="market" element={<p.Market />} /> {/* v1.2 market */}
+          <Route path="market/:id" element={<p.MarketStudy />} /> {/* v1.2 market */}
           <Route path="*" element={<Navigate to="/ops" replace />} />
         </Routes>
       </Suspense>

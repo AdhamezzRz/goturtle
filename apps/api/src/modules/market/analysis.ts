@@ -547,22 +547,19 @@ function recommend(
     { key: 'remittance', today: null, day30: 24, day90: 24 },
   ];
 
-  // After region 1.
+  // After region 1: the next two candidates in score order (another city waits), the one next to an
+  // existing hub first (same corridor, quick to add), then the bigger / slower one.
   const others = rows.slice(1);
-  const slowest = Math.max(...rows.map((r) => r.raw.days));
   const next: Recommendation['next'] = [];
-  let stage = 0;
-  for (const r of others) {
+  const picked = others.filter((r) => r.cluster !== 'alexandria').slice(0, 2).sort((a, b) => Number(b.raw.ease >= 4.5) - Number(a.raw.ease >= 4.5));
+  const slowestPicked = Math.max(...picked.map((r) => r.raw.days));
+  picked.forEach((r, i) => {
     const oc = clusters.find((x) => x.key === r.cluster)!;
-    if (r.cluster === 'alexandria') {
-      next.push({ cluster: r.cluster, stage: 'later', reason: 'otherCity', params: { n: oc.n } });
-      continue;
-    }
-    if (stage >= 2) continue;
-    const reason = r.raw.ease >= 4.5 ? 'nearHub' : r.raw.days === slowest ? 'slowest' : 'bigDemand';
-    next.push({ cluster: r.cluster, stage: stage === 0 ? 'phase2' : 'phase3', reason, params: { days: oc.leadMedian ?? 0, normalDay: oc.normalDay } });
-    stage++;
-  }
+    const reason = r.raw.ease >= 4.5 ? 'nearHub' : r.raw.days === slowestPicked && r.raw.days >= 5 ? 'slowest' : 'bigDemand';
+    next.push({ cluster: r.cluster, stage: i === 0 ? 'phase2' : 'phase3', reason, params: { days: oc.leadMedian ?? 0, normalDay: oc.normalDay } });
+  });
+  const alex = others.find((r) => r.cluster === 'alexandria');
+  if (alex) next.push({ cluster: 'alexandria', stage: 'later', reason: 'otherCity', params: { n: clusters.find((x) => x.key === 'alexandria')!.n } });
   const otherGov = clusters.find((x) => x.key === 'other-governorates');
   if (otherGov) {
     const govAreas = areas.filter((a) => a.cluster === 'other-governorates');
