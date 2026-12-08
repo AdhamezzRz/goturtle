@@ -19,6 +19,7 @@ import { useInstall } from '../lib/pwa';
 import type { HeroDocument, Profile } from '../types';
 import { PushToggle } from '@/features/intake/push/PushToggle';
 import { AccountSecurity } from '@/features/security/account/AccountSecurity'; // v1.2 security
+import { HeroGrowthLinks } from '@/features/growth/hero/HeroGrowthLinks'; // v1.2 growth
 
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/;
 
@@ -70,6 +71,7 @@ export default function MePage() {
         <QuickLink to="/hero/achievements" icon={<Trophy />} label={t('hero.ach.title')} value={t('hero.ach.streakN', { n: p.streakDays })} hint={t('hero.ach.streak')} />
         <QuickLink to="/hero/shifts" icon={<CalendarClock />} label={t('hero.shifts.title')} value={t(`hero.employment.${p.employmentType}`)} hint={t('hero.me.contract')} />
       </div>
+      <HeroGrowthLinks /> {/* v1.2 growth */}
 
       <SectionTitle>{t('hero.me.work')}</SectionTitle>
       <Panel className="space-y-4">

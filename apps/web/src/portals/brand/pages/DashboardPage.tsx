@@ -17,6 +17,7 @@ import { OrderMobileCard, RequestPickupModal } from '../components/orders';
 import { axisProps, BarList, ChartTooltip, gridProps, Legend, SERIES } from '../components/charts';
 import type { BrandOverview, FinanceSummary, OrderCounts, OrderRow } from '../components/types';
 import './i18n';
+import { ReferBrandCard } from '@/features/growth/brand/ReferBrandCard'; // v1.2 growth
 
 export default function DashboardPage() {
   const { t, locale } = useI18n();
@@ -284,6 +285,8 @@ export default function DashboardPage() {
           </div>
         </Card>
       )}
+
+      <ReferBrandCard /> {/* v1.2 growth */}
 
       <RequestPickupModal open={pickupOpen} onClose={() => setPickupOpen(false)} />
     </div>

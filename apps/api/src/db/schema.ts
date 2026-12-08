@@ -1543,3 +1543,249 @@ export const statusIncidents = mysqlTable(
   },
   (t) => [index('status_incidents_time_idx').on(t.startedAt)],
 );
+
+// ---------------------------------------------------------------------------
+//  v1.2 growth — brand self-signup (KYC), hero recruitment, training, referrals
+// ---------------------------------------------------------------------------
+
+export const BRAND_APPLICATION_STATUSES = ['SUBMITTED', 'CHANGES_REQUESTED', 'APPROVED', 'REJECTED'] as const;
+export const HERO_APPLICATION_STAGES = ['APPLIED', 'DOCS_CHECKED', 'INTERVIEW', 'TRAINING', 'ACTIVATED', 'REJECTED'] as const;
+export const APPLICATION_OWNER_TYPES = ['BRAND', 'HERO'] as const;
+export const APPLICATION_DOC_TYPES = [
+  'COMMERCIAL_REGISTER', 'TAX_CARD', 'NATIONAL_ID_FRONT', 'NATIONAL_ID_BACK',
+  'DRIVING_LICENSE', 'VEHICLE_LICENSE', 'CRIMINAL_RECORD', 'PERSONAL_PHOTO',
+] as const;
+export const APPLICATION_DOC_STATUSES = ['PENDING', 'ACCEPTED', 'REJECTED'] as const;
+export const REFERRAL_PARTY_TYPES = ['BRAND', 'COURIER'] as const;
+export const REFERRAL_STATUSES = ['PENDING', 'JOINED', 'PAID', 'VOID'] as const;
+
+/** What the public calculator showed before the applicant pressed "Start shipping". */
+export type GrowthEstimate = {
+  pickupZoneId: string | null;
+  deliveryZoneId: string;
+  weightGrams: number;
+  codAmountCents: number;
+  serviceLevel: string;
+  totalFeesCents: number;
+};
+
+/** A brand that applied by itself. It becomes a real brand (+ owner user) only when Ops approves it. */
+export const brandApplications = mysqlTable(
+  'brand_applications',
+  {
+    id: id(),
+    code: varchar({ length: 20 }).notNull().unique(), // BA-000042
+    status: mysqlEnum(BRAND_APPLICATION_STATUSES).notNull().default('SUBMITTED'),
+    businessName: varchar({ length: 150 }).notNull(),
+    ownerName: varchar({ length: 120 }).notNull(),
+    phone: varchar({ length: 20 }).notNull(), // E.164, OTP-verified at signup
+    email: varchar({ length: 191 }).notNull(),
+    passwordHash: varchar({ length: 100 }).notNull(), // becomes the owner's password on approval
+    businessType: varchar({ length: 40 }).notNull(),
+    monthlyOrders: varchar({ length: 20 }).notNull(), // volume bucket: LT_50, 50_200 …
+    pickupAddress: varchar({ length: 500 }).notNull(),
+    pickupZoneId: ref().notNull().references(() => zones.id),
+    commercialRegNo: varchar({ length: 50 }),
+    taxNumber: varchar({ length: 50 }),
+    locale: mysqlEnum(Locale).notNull().default('ar'),
+    estimate: jsonOf<GrowthEstimate | null>(),
+    referralCode: varchar({ length: 16 }),
+    decisionReason: varchar({ length: 1000 }), // why it was rejected / what must change
+    reviewedById: ref(),
+    reviewedAt: ts(),
+    brandId: ref().references(() => brands.id, { onDelete: 'set null' }), // set on approval
+    submittedAt: createdAt(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('bapp_status_idx').on(t.status, t.submittedAt),
+    index('bapp_phone_idx').on(t.phone),
+    index('bapp_email_idx').on(t.email),
+    index('bapp_tax_idx').on(t.taxNumber),
+  ],
+);
+
+/** Someone who applied to deliver with us. Activation creates the courier through CouriersService. */
+export const heroApplications = mysqlTable(
+  'hero_applications',
+  {
+    id: id(),
+    code: varchar({ length: 20 }).notNull().unique(), // HA-000042
+    stage: mysqlEnum(HERO_APPLICATION_STAGES).notNull().default('APPLIED'),
+    name: varchar({ length: 120 }).notNull(),
+    phone: varchar({ length: 20 }).notNull(), // E.164, OTP-verified
+    zoneId: ref().notNull().references(() => zones.id), // the area they want to work in
+    vehicleType: mysqlEnum(VehicleType).notNull().default('MOTORCYCLE'),
+    nationalId: varchar({ length: 14 }),
+    locale: mysqlEnum(Locale).notNull().default('ar'),
+    referralCode: varchar({ length: 16 }),
+    interviewAt: ts(),
+    rejectReason: varchar({ length: 1000 }),
+    reviewedById: ref(),
+    courierId: ref().references(() => couriers.id, { onDelete: 'set null' }), // set on activation
+    stageChangedAt: createdAt(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('happ_stage_idx').on(t.stage, t.stageChangedAt), index('happ_phone_idx').on(t.phone)],
+);
+
+/** KYC / onboarding uploads of both kinds of application. A re-upload supersedes the older file of the same type. */
+export const applicationDocuments = mysqlTable(
+  'application_documents',
+  {
+    id: id(),
+    ownerType: mysqlEnum(APPLICATION_OWNER_TYPES).notNull(),
+    applicationId: ref().notNull(),
+    type: mysqlEnum(APPLICATION_DOC_TYPES).notNull(),
+    url: varchar({ length: 500 }).notNull(),
+    mimeType: varchar({ length: 100 }).notNull(),
+    sizeBytes: int().notNull().default(0),
+    status: mysqlEnum(APPLICATION_DOC_STATUSES).notNull().default('PENDING'),
+    reviewNote: varchar({ length: 500 }),
+    reviewedById: ref(),
+    reviewedAt: ts(),
+    supersededAt: ts(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('adoc_owner_idx').on(t.ownerType, t.applicationId)],
+);
+
+/** Timeline of an application: status / stage changes, document reviews and staff notes. */
+export const applicationEvents = mysqlTable(
+  'application_events',
+  {
+    id: id(),
+    ownerType: mysqlEnum(APPLICATION_OWNER_TYPES).notNull(),
+    applicationId: ref().notNull(),
+    kind: varchar({ length: 20 }).notNull(), // STATUS | NOTE | DOCUMENT
+    fromStatus: varchar({ length: 30 }),
+    toStatus: varchar({ length: 30 }),
+    body: varchar({ length: 2000 }),
+    internal: boolean().notNull().default(false), // staff-only notes are never shown to the applicant
+    authorId: ref(),
+    authorName: varchar({ length: 120 }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('aevt_owner_idx').on(t.ownerType, t.applicationId, t.createdAt)],
+);
+
+/** Hero training content, managed in Ops. */
+export const trainingModules = mysqlTable('training_modules', {
+  id: id(),
+  titleAr: varchar({ length: 200 }).notNull(),
+  titleEn: varchar({ length: 200 }).notNull(),
+  bodyAr: text().notNull(),
+  bodyEn: text().notNull(),
+  videoUrl: varchar({ length: 500 }),
+  sortOrder: int().notNull().default(0),
+  isActive: boolean().notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export type TrainingOption = { ar: string; en: string };
+
+/** Quiz question bank. Each attempt draws a random set of active questions. */
+export const trainingQuestions = mysqlTable(
+  'training_questions',
+  {
+    id: id(),
+    moduleId: ref().references(() => trainingModules.id, { onDelete: 'set null' }),
+    textAr: varchar({ length: 500 }).notNull(),
+    textEn: varchar({ length: 500 }).notNull(),
+    options: jsonOf<TrainingOption[]>().notNull(),
+    correctIndex: int().notNull(),
+    sortOrder: int().notNull().default(0),
+    isActive: boolean().notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('tq_module_idx').on(t.moduleId)],
+);
+
+/** Modules a learner finished reading. The learner is an applicant, a hero, or both (after activation). */
+export const trainingProgress = mysqlTable(
+  'training_progress',
+  {
+    id: id(),
+    courierId: ref().references(() => couriers.id, { onDelete: 'cascade' }),
+    heroApplicationId: ref().references(() => heroApplications.id, { onDelete: 'cascade' }),
+    moduleId: ref().notNull().references(() => trainingModules.id, { onDelete: 'cascade' }),
+    completedAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('tprog_courier_uq').on(t.courierId, t.moduleId),
+    uniqueIndex('tprog_app_uq').on(t.heroApplicationId, t.moduleId),
+  ],
+);
+
+export const trainingAttempts = mysqlTable(
+  'training_attempts',
+  {
+    id: id(),
+    courierId: ref().references(() => couriers.id, { onDelete: 'cascade' }),
+    heroApplicationId: ref().references(() => heroApplications.id, { onDelete: 'set null' }),
+    questionIds: jsonOf<string[]>().notNull(),
+    answers: jsonOf<number[] | null>(),
+    totalCount: int().notNull(),
+    correctCount: int().notNull().default(0),
+    scorePct: int().notNull().default(0),
+    passMarkPct: int().notNull(), // the pass mark when the attempt started
+    passed: boolean().notNull().default(false),
+    submittedAt: ts(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('tatt_courier_idx').on(t.courierId, t.createdAt), index('tatt_app_idx').on(t.heroApplicationId, t.createdAt)],
+);
+
+/** One referral code per brand / hero. */
+export const referralCodes = mysqlTable(
+  'referral_codes',
+  {
+    id: id(),
+    code: varchar({ length: 16 }).notNull().unique(),
+    ownerType: mysqlEnum(REFERRAL_PARTY_TYPES).notNull(),
+    ownerId: ref().notNull(), // brands.id or couriers.id
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('refcode_owner_uq').on(t.ownerType, t.ownerId)],
+);
+
+/**
+ * Who invited whom. PENDING while the invitee is still an applicant, JOINED once
+ * the brand / hero exists, PAID when the qualifying condition was met and the
+ * bonus was posted to the ledger (reference stored in `ledgerReference`).
+ */
+export const referrals = mysqlTable(
+  'referrals',
+  {
+    id: id(),
+    code: varchar({ length: 16 }).notNull(),
+    referrerType: mysqlEnum(REFERRAL_PARTY_TYPES).notNull(),
+    referrerId: ref().notNull(),
+    refereeType: mysqlEnum(REFERRAL_PARTY_TYPES).notNull(),
+    refereeName: varchar({ length: 150 }).notNull(),
+    brandApplicationId: ref().references(() => brandApplications.id, { onDelete: 'set null' }),
+    heroApplicationId: ref().references(() => heroApplications.id, { onDelete: 'set null' }),
+    refereeBrandId: ref().references(() => brands.id, { onDelete: 'set null' }),
+    refereeCourierId: ref().references(() => couriers.id, { onDelete: 'set null' }),
+    status: mysqlEnum(REFERRAL_STATUSES).notNull().default('PENDING'),
+    progressCount: int().notNull().default(0),
+    targetCount: int().notNull().default(0),
+    bonusCents: cents(),
+    ledgerReference: varchar({ length: 120 }),
+    voidReason: varchar({ length: 300 }),
+    joinedAt: ts(),
+    paidAt: ts(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('ref_referrer_idx').on(t.referrerType, t.referrerId),
+    index('ref_status_idx').on(t.status),
+    index('ref_brand_idx').on(t.refereeBrandId),
+    index('ref_courier_idx').on(t.refereeCourierId),
+  ],
+);

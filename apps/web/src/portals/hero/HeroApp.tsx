@@ -17,6 +17,9 @@ const p = {
   Shifts: lazy(() => import('./pages/ShiftsPage')),
   Me: lazy(() => import('./pages/MePage')),
   Achievements: lazy(() => import('./pages/AchievementsPage')),
+  // v1.2 growth
+  GrowthTraining: lazy(() => import('@/features/growth/hero/HeroTrainingPage')),
+  GrowthInvite: lazy(() => import('@/features/growth/hero/HeroInvitePage')),
 };
 
 export default function HeroApp() {
@@ -43,6 +46,9 @@ export default function HeroApp() {
           <Route path="shifts" element={<p.Shifts />} />
           <Route path="me" element={<p.Me />} />
           <Route path="achievements" element={<p.Achievements />} />
+          {/* v1.2 growth */}
+          <Route path="training" element={<p.GrowthTraining />} />
+          <Route path="invite" element={<p.GrowthInvite />} />
           <Route path="*" element={<Navigate to="/hero" replace />} />
         </Routes>
       </Suspense>

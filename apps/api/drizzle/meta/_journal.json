@@ -31,6 +31,13 @@
       "breakpoints": true
     },
     {
+      "idx": 4,
+      "version": "5",
+      "when": 1795000004000,
+      "tag": "0004_v1_2_growth",
+      "breakpoints": true
+    },
+    {
       "idx": 5,
       "version": "5",
       "when": 1795000005000,

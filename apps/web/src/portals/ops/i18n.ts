@@ -39,6 +39,10 @@ registerDictionary({
   'ops.nav.returns': { en: 'Return requests', ar: 'طلبات الإرجاع' }, // v1.2 customer
   'ops.nav.messaging': { en: 'Message delivery', ar: 'توصيل الرسائل' }, // v1.2 customer
   'ops.nav.bot': { en: 'WhatsApp assistant', ar: 'مساعد واتساب' }, // v1.2 customer
+  // v1.2 growth
+  'ops.nav.growthApplications': { en: 'Brand applications', ar: 'طلبات التجار' },
+  'ops.nav.growthRecruitment': { en: 'Hero recruitment', ar: 'تعيين المناديب' },
+  'ops.nav.growthReferrals': { en: 'Referrals', ar: 'الدعوات' },
   'ops.nav.advances': { en: 'Early payouts & advances', ar: 'الدفعات المبكرة والسلف' },
   'ops.nav.collections': { en: 'Digital collections', ar: 'التحصيل الإلكتروني' },
   'ops.nav.system': { en: 'System & jobs', ar: 'النظام والمهام' },

@@ -26,6 +26,8 @@ export const TEMPLATE_NAMES = [
   'collection_rejected', 'advance_requested', 'advance_update', 'claim_filed', 'claim_update', 'weight_adjusted', 'weight_dispute_resolved',
   // v1.2 customer: self-service returns, opt-out and WhatsApp bot replies
   'return_requested', 'return_approved', 'return_rejected', 'opt_out_ack', 'opt_in_ack', 'bot_reply',
+  // v1.2 growth
+  'application_received', 'application_update', 'brand_application_new', 'hero_application_new', 'referral_bonus',
   // Web Push (title + short body shown on the lock screen)
   'push_runsheet_dispatched', 'push_pickup_assigned', 'push_stop_added', 'push_attempt_failed', 'push_order_returned',
   'push_settlement_paid', 'push_attempt_disputed', 'push_ticket_sla', 'push_test',
@@ -297,6 +299,32 @@ export const TEMPLATES: Record<TemplateName, TemplateDef> = {
     ar: { title: '{{company}}', body: '{{text}}' },
     en: { title: '{{company}}', body: '{{text}}' },
     params: ['text'],
+  },
+  // v1.2 growth
+  application_received: {
+    ar: { title: 'استلمنا طلبك', body: '{{company}}: استلمنا طلبك {{code}} وهنراجعه. تابع حالته من هنا: {{link}}' },
+    en: { title: 'We got your application', body: '{{company}}: we received your application {{code}} and will review it. Follow it here: {{link}}' },
+    params: ['company', 'code', 'link'],
+  },
+  application_update: {
+    ar: { title: 'تحديث على طلبك {{code}}', body: '{{company}}: طلبك {{code}} {{status}}. {{note}} {{link}}' },
+    en: { title: 'Application {{code}} update', body: '{{company}}: your application {{code}} {{status}}. {{note}} {{link}}' },
+    params: ['company', 'code', 'status', 'note', 'link'],
+  },
+  brand_application_new: {
+    ar: { title: 'طلب تاجر جديد {{code}}', body: '{{name}} قدّم طلب فتح حساب تاجر ومستني مراجعة المستندات.' },
+    en: { title: 'New brand application {{code}}', body: '{{name}} applied for a brand account and is waiting for a document review.' },
+    params: ['code', 'name'],
+  },
+  hero_application_new: {
+    ar: { title: 'طلب مندوب جديد {{code}}', body: '{{name}} عايز يشتغل مندوب في {{area}}. راجع مستنداته.' },
+    en: { title: 'New hero application {{code}}', body: '{{name}} wants to deliver in {{area}}. Check the documents.' },
+    params: ['code', 'name', 'area'],
+  },
+  referral_bonus: {
+    ar: { title: 'مكافأة دعوة 🎉', body: 'كسبت {{amount}} علشان {{name}} انضم بدعوتك وحقق الشرط.' },
+    en: { title: 'Referral bonus 🎉', body: 'You earned {{amount}}: {{name}} joined with your invite and qualified.' },
+    params: ['amount', 'name'],
   },
   push_runsheet_dispatched: {
     ar: { title: 'خط سيرك جاهز 🚚', body: 'خط السير {{code}} اتصرف: {{count}} شحنة. افتح التطبيق وابدأ.' },

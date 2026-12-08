@@ -6,6 +6,7 @@ import {
   ShieldCheck, FileWarning, Handshake, TrendingUp, HandCoins, QrCode,
   Undo2, MessageSquareText, Bot, // v1.2 customer
   Store, // v1.2 market
+  Gift, Inbox, UserPlus, // v1.2 growth
 } from 'lucide-react';
 import { AppShell, type NavGroup } from '@/components/layout/AppShell';
 import { PageLoader } from '@/components/ui';
@@ -59,6 +60,10 @@ const p = {
   Bot: lazy(() => import('@/features/customer/ops/BotSimulatorPage')), // v1.2 customer
   Market: lazy(() => import('@/features/market/MarketListPage')), // v1.2 market
   MarketStudy: lazy(() => import('@/features/market/StudyPage')), // v1.2 market
+  // v1.2 growth
+  GrowthApplications: lazy(() => import('@/features/growth/ops/ApplicationsPage')),
+  GrowthRecruitment: lazy(() => import('@/features/growth/ops/RecruitmentPage')),
+  GrowthReferrals: lazy(() => import('@/features/growth/ops/ReferralsPage')),
 };
 
 export default function OpsApp() {
@@ -96,6 +101,7 @@ export default function OpsApp() {
         { to: '/ops/shifts', label: t('ops.nav.shifts'), icon: <CalendarClock />, permission: 'shifts.read' },
         { to: '/ops/cash', label: t('ops.nav.cash'), icon: <Wallet />, permission: 'cash.read' },
         { to: '/ops/forecast', label: t('ops.nav.forecast'), icon: <TrendingUp />, permission: 'shifts.read' },
+        { to: '/ops/growth/recruitment', label: t('ops.nav.growthRecruitment'), icon: <UserPlus />, permission: 'couriers.read' }, // v1.2 growth
       ],
     },
     {
@@ -106,12 +112,14 @@ export default function OpsApp() {
         { to: '/ops/finance/payouts', label: t('ops.nav.payouts'), icon: <Users />, permission: 'finance.read' },
         { to: '/ops/finance/advances', label: t('ops.nav.advances'), icon: <HandCoins />, permission: 'finance.read' },
         { to: '/ops/finance/collections', label: t('ops.nav.collections'), icon: <QrCode />, permission: 'finance.read' },
+        { to: '/ops/growth/referrals', label: t('ops.nav.growthReferrals'), icon: <Gift />, permission: 'finance.read' }, // v1.2 growth
       ],
     },
     {
       label: t('ops.nav.group.commercial'),
       items: [
         { to: '/ops/brands', label: t('ops.nav.brands'), icon: <Building2 />, permission: 'brands.read' },
+        { to: '/ops/growth/applications', label: t('ops.nav.growthApplications'), icon: <Inbox />, permission: 'brands.read' }, // v1.2 growth
         { to: '/ops/pricing', label: t('ops.nav.pricing'), icon: <Tags />, permission: 'pricing.manage' },
       ],
     },
@@ -159,6 +167,10 @@ export default function OpsApp() {
           <Route path="finance/payouts" element={<p.Payouts />} />
           <Route path="brands" element={<p.Brands />} />
           <Route path="brands/:id" element={<p.BrandDetail />} />
+          {/* v1.2 growth */}
+          <Route path="growth/applications" element={<p.GrowthApplications />} />
+          <Route path="growth/recruitment" element={<p.GrowthRecruitment />} />
+          <Route path="growth/referrals" element={<p.GrowthReferrals />} />
           <Route path="users" element={<p.Users />} />
           <Route path="settings" element={<p.Settings />} />
           <Route path="integrations" element={<p.Integrations />} />

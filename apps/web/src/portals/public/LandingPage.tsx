@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useI18n, registerDictionary } from '@/i18n';
 import { Button, Input } from '@/components/ui';
 import { Logo } from '@/components/layout/Brand';
+import { LandingPricingLink } from '@/features/growth/public/PublicLinks'; // v1.2 growth
 import { LanguageToggle, ThemeToggle } from '@/components/layout/Controls';
 import { ArchMark, ArchProgress, Wordmark } from '@/components/brand';
 import { cn } from '@/lib/cn';
@@ -126,6 +127,7 @@ export default function LandingPage() {
           <Link to="/track" className="hover:text-turtle-700 dark:hover:text-lime-300">{t('landing.nav.track')}</Link>
           <Link to="/login" className="hover:text-turtle-700 dark:hover:text-lime-300">{t('landing.nav.brands')}</Link>
           <Link to="/hero" className="hover:text-turtle-700 dark:hover:text-lime-300">{t('landing.nav.heroes')}</Link>
+          <LandingPricingLink /> {/* v1.2 growth */}
         </nav>
         <div className="flex items-center gap-1.5">
           <LanguageToggle />
@@ -154,8 +156,8 @@ export default function LandingPage() {
               </div>
             </form>
             <div className="mt-6 flex animate-rise flex-wrap gap-3 [animation-delay:320ms]">
-              <Link to="/login"><Button size="lg" variant="secondary" icon={<Store className="h-5 w-5" />}>{t('landing.cta.brand')}</Button></Link>
-              <Link to="/hero"><Button variant="ghost" size="lg" icon={<Bike className="h-5 w-5" />}>{t('landing.cta.hero')}</Button></Link>
+              <Link to="/signup"><Button size="lg" variant="secondary" icon={<Store className="h-5 w-5" />}>{t('landing.cta.brand')}</Button></Link>
+              <Link to="/join"><Button variant="ghost" size="lg" icon={<Bike className="h-5 w-5" />}>{t('landing.cta.hero')}</Button></Link>
             </div>
           </div>
 
@@ -269,7 +271,7 @@ export default function LandingPage() {
             <h2 className="mt-6 font-display text-3xl font-semibold tracking-tight sm:text-4xl">{t('landing.final.title')}</h2>
             <p className="mt-2 text-lg text-turtle-900/80">{t('landing.final.body')}</p>
           </div>
-          <Link to="/login"><Button size="lg" className="!bg-turtle-600 !px-7 !text-white hover:!bg-turtle-700" iconEnd={<Arrow className="h-4 w-4" />}>{t('landing.cta.brand')}</Button></Link>
+          <Link to="/signup"><Button size="lg" className="!bg-turtle-600 !px-7 !text-white hover:!bg-turtle-700" iconEnd={<Arrow className="h-4 w-4" />}>{t('landing.cta.brand')}</Button></Link>
         </div>
       </section>
 
