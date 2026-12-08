@@ -126,6 +126,7 @@ export class OrderFactoryService {
       codAmountCents: cod,
       declaredValueCents: input.package?.declaredValueCents ?? 0,
       feesPaidBy,
+      ...(await this.pricing.quoteExtras({ brandId: brand.id, zoneId: zone.id, serviceLevel, scheduledDate: input.scheduledDate ?? null }, db)), // v1.2 money
     };
     const quote = this.pricing.computeQuote(rate.card, quoteInput);
     return {

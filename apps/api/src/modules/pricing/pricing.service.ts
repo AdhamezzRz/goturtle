@@ -21,6 +21,19 @@ export interface BrandRateCard {
 
 const CACHE_TTL_MS = 30_000;
 
+// v1.2 money: surcharges and slot fees are added to the quote input by registered providers
+export interface QuoteExtrasContext {
+  brandId: string | null;
+  zoneId: string;
+  serviceLevel: string;
+  scheduledDate?: string | null;
+  /** Reference moment (defaults to now); re-pricing an order passes its creation time. */
+  at?: Date;
+  /** Existing order being re-priced (its booked slot drives the hour and the slot fee). */
+  orderId?: string | null;
+}
+export type QuoteExtrasProvider = (ctx: QuoteExtrasContext, db: DbOrTx) => Promise<Partial<QuoteInput>>;
+
 /**
  * Rate cards (pricing plans + per tier/service rules) and quoting. Fees are
  * computed by the pure shared `quote()` so the API, portals and tests agree.
@@ -70,6 +83,17 @@ export class PricingService {
     const [brand] = await db.select({ planId: brands.pricingPlanId }).from(brands).where(eq(brands.id, brandId)).limit(1);
     if (!brand) throw notFound('Brand', brandId);
     return this.rateCardForPlan(brand.planId ?? (await this.defaultPlanId(db)), db);
+  }
+
+  // v1.2 money: extra quote inputs (peak-day surcharges, slot fee) contributed by other modules
+  private readonly extrasProviders: QuoteExtrasProvider[] = [];
+  registerQuoteExtras(fn: QuoteExtrasProvider) {
+    this.extrasProviders.push(fn);
+  }
+  async quoteExtras(ctx: QuoteExtrasContext, db: DbOrTx = this.db): Promise<Partial<QuoteInput>> {
+    const out: Partial<QuoteInput> = {};
+    for (const fn of this.extrasProviders) Object.assign(out, await fn(ctx, db));
+    return out;
   }
 
   /** Shared quote() with domain errors instead of PricingError. */
@@ -122,6 +146,7 @@ export class PricingService {
       codAmountCents: (dto.paymentMethod ?? 'COD') === 'PREPAID' ? 0 : dto.codAmountCents ?? 0,
       declaredValueCents: dto.declaredValueCents ?? 0,
       feesPaidBy: dto.feesPaidBy ?? feesDefault,
+      ...(await this.quoteExtras({ brandId, zoneId: zone!.id, serviceLevel: dto.serviceLevel ?? 'STANDARD' })), // v1.2 money
     };
     return {
       zone: this.network.zoneSummary(zone!),

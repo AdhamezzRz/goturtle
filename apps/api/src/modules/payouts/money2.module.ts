@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
+import { SurchargesModule } from '../surcharges/surcharges.module';
 import { PayoutsModule } from './payouts.module';
 
 /** v1.2 money & pricing: one entry point for app.module (payouts, surcharges, time slots, e-invoicing). */
 @Module({
-  imports: [PayoutsModule],
+  imports: [PayoutsModule, SurchargesModule],
 })
 export class Money2Module {}

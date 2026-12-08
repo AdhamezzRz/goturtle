@@ -515,6 +515,7 @@ export class OrdersService implements OrderIntake {
         const input: QuoteInput = {
           tier: zone!.tier, serviceLevel: next.serviceLevel, type: next.type, weightGrams: next.weightGrams, paymentMethod: next.paymentMethod,
           codAmountCents: next.codAmountCents, declaredValueCents: next.declaredValueCents, feesPaidBy: next.feesPaidBy,
+          ...(await this.pricing.quoteExtras({ brandId: order.brandId, zoneId: next.zoneId, serviceLevel: next.serviceLevel, scheduledDate: next.scheduledDate, at: order.createdAt, orderId: order.id }, tx)), // v1.2 money
         };
         const q = this.pricing.computeQuote(rate.card, input);
         Object.assign(patch, {
