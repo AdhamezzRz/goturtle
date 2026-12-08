@@ -57,7 +57,8 @@ describe('Database migrations (e2e)', () => {
     expect(await tableExists('login_locks')).toBe(false);
 
     const applied = await runMigrations(scratchUrl);
-    expect(applied).toEqual([3, 4, 6, 7].map((i) => String(all[i].folderMillis)));
+    const skipped = all.map((m, i) => ({ m, i })).filter(({ i }) => !(i <= 2 || i === 5 || i === last));
+    expect(applied).toEqual(skipped.map(({ m }) => String(m.folderMillis)));
     expect(await tableExists('login_locks')).toBe(true);
     expect(await tableExists('auth_sessions')).toBe(true);
     const [rows] = await db.query<RowDataPacket[]>('select count(*) as n from __drizzle_migrations');
