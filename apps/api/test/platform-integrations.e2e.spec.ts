@@ -162,7 +162,8 @@ describe('Platform integrations (e2e)', () => {
         .select()
         .from(s.notifications)
         .where(and(eq(s.notifications.recipient, normalizeEgyptPhone(phone)!), eq(s.notifications.channel, 'SMS'), eq(s.notifications.template, 'otp_tracking')));
-      return row;
+      // The row is inserted QUEUED and updated once the provider answers; wait for the send, not the insert.
+      return row && row.status !== 'QUEUED' ? row : undefined;
     });
     expect(sms.status).toBe('SENT');
     // The real code goes to the SMS provider; the stored log copy is masked so codes never sit in the DB.
