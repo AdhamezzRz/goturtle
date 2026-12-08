@@ -23,6 +23,7 @@ import { PushToggle } from '@/features/intake/push/PushToggle';
 import { AccountSecurity } from '@/features/security/account/AccountSecurity'; // v1.2 security
 import { HeroGrowthLinks } from '@/features/growth/hero/HeroGrowthLinks'; // v1.2 growth
 import { RouteSettings } from '../components/RouteSettings';
+import { SafetySection } from '../safety/SafetySection'; // hero safety
 
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/;
 
@@ -75,6 +76,7 @@ export default function MePage() {
         <QuickLink to="/hero/shifts" icon={<CalendarClock />} label={t('hero.shifts.title')} value={t(`hero.employment.${p.employmentType}`)} hint={t('hero.me.contract')} />
       </div>
       <HeroGrowthLinks /> {/* v1.2 growth */}
+      <SafetySection /> {/* hero safety */}
 
       <SectionTitle>{t('hero.me.work')}</SectionTitle>
       <Panel className="space-y-4">

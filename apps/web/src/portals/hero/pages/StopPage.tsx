@@ -33,6 +33,7 @@ const tapTime = () => new Date(serverNow()).toISOString();
 import { FailIntegrityPanel, HeroCallAction } from '@/features/integrity/hero/HeroCalls';
 import { useDoorPayment } from '@/features/money/hero/DoorPayment';
 import { HeroPreferencesBanner } from '@/features/customer/hero/HeroPreferencesBanner'; // v1.2 customer
+import { ReportProblemButton } from '../safety/ReportProblem'; // hero safety
 
 const StopMiniMap = lazy(() => import('../components/StopMiniMap'));
 
@@ -258,6 +259,7 @@ export default function StopPage() {
       </Panel>
 
       {!waiting && <StatusFooter s={s} />}
+      <ReportProblemButton orderId={s.id} className="mt-4" /> {/* hero safety */}
 
       {/* Actions by status */}
       {(s.actions.deliver || s.actions.outForDelivery || s.actions.returnToHub || s.actions.startReturn || s.actions.returned) && (

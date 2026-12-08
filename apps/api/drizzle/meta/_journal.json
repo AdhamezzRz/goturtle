@@ -71,6 +71,13 @@
       "when": 1796800009000,
       "tag": "0009_hero_offline",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1796800010000,
+      "tag": "0010_hero_incidents",
+      "breakpoints": true
     }
   ]
 }

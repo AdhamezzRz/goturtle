@@ -287,6 +287,22 @@ export interface ExpansionSettings {
   lowStockPush: boolean;
 }
 
+// hero safety
+/** SOS & incident reports: numbers shown to heroes and who gets the SOS text message. */
+export interface SafetySettings {
+  /** GoTurtle Ops emergency line on the hero SOS screen ('' = the hero's hub phone, then the company support phone). */
+  opsEmergencyPhone: string;
+  policeNumber: string;
+  ambulanceNumber: string;
+  /** Mobile number that receives an SMS / WhatsApp for every SOS ('' = push + in-app only). */
+  sosAlertPhone: string;
+  sosAlertChannel: 'SMS' | 'WHATSAPP';
+  /** How often the hero app sends its position while an SOS is open (seconds). */
+  sosLocationIntervalSeconds: number;
+  /** Open a support ticket for every non-SOS report. */
+  ticketForReports: boolean;
+}
+
 export interface SettingsMap {
   customer: CustomerSettings; // v1.2 customer
   company: CompanySettings;
@@ -300,6 +316,7 @@ export interface SettingsMap {
   growth: GrowthSettings; // v1.2 growth
   money2: Money2Settings; // v1.2 money
   expansion: ExpansionSettings; // v1.2 expansion
+  safety: SafetySettings; // hero safety
 }
 export type SettingKey = keyof SettingsMap;
 
@@ -674,6 +691,28 @@ export const SETTINGS: { [K in SettingKey]: SettingDefinition<SettingsMap[K]> } 
       inboundPerUnitCents: { type: 'int', min: 0, max: 1_000_000 },
       enforceIntercityTransfer: { type: 'boolean' },
       lowStockPush: { type: 'boolean' },
+    },
+  },
+  // hero safety
+  safety: {
+    description: 'Hero safety: emergency numbers on the SOS screen, SOS text alerts to an Ops phone, live location while an SOS is open',
+    defaults: {
+      opsEmergencyPhone: '',
+      policeNumber: '122',
+      ambulanceNumber: '123',
+      sosAlertPhone: '',
+      sosAlertChannel: 'SMS',
+      sosLocationIntervalSeconds: 15,
+      ticketForReports: true,
+    },
+    fields: {
+      opsEmergencyPhone: { type: 'string', max: 20, format: 'phone' },
+      policeNumber: { type: 'string', max: 6, pattern: /^[0-9]{3,6}$/ },
+      ambulanceNumber: { type: 'string', max: 6, pattern: /^[0-9]{3,6}$/ },
+      sosAlertPhone: { type: 'string', max: 20, format: 'mobile' },
+      sosAlertChannel: { type: 'enum', values: ['SMS', 'WHATSAPP'] },
+      sosLocationIntervalSeconds: { type: 'int', min: 5, max: 120 },
+      ticketForReports: { type: 'boolean' },
     },
   },
 };

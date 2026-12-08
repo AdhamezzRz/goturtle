@@ -17,6 +17,7 @@ import { requestLocation, useGeo, useLocationTracker } from './lib/geo';
 import type { Availability, Dashboard } from './types';
 import { prefetchHeroScreens } from './lib/prefetch';
 import './lib/pwa';
+import { SosButton } from './safety/SosButton'; // hero safety
 
 type Settable = 'ONLINE' | 'ON_BREAK' | 'OFFLINE';
 
@@ -61,6 +62,7 @@ export function HeroHeader() {
             <SyncPill variant="inline" />
           </div>
         </div>
+        <SosButton />
         <button
           type="button"
           onClick={() => setOpen(true)}

@@ -46,6 +46,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { MarketModule } from './modules/market/market.module'; // v1.2 market
 import { SecurityModule } from './modules/security/security.module'; // v1.2 security
 import { Money2Module } from './modules/payouts/money2.module'; // v1.2 money
+import { IncidentsModule } from './modules/incidents/incidents.module'; // hero safety
 
 @Module({
   imports: [
@@ -94,6 +95,7 @@ import { Money2Module } from './modules/payouts/money2.module'; // v1.2 money
     GrowthModule, // v1.2 growth
     Money2Module, // v1.2 money
     ExpansionModule, // v1.2 expansion
+    IncidentsModule, // hero safety
   ],
   providers: [
     BootstrapService,

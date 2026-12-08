@@ -25,6 +25,8 @@ import type { SecuritySettings as SecurityPolicy } from '@/features/security/api
 import { GrowthSettingsForm } from '@/features/growth/ops/GrowthSettingsForm'; // v1.2 growth
 import { ExpansionSettingsForm } from '@/features/expansion/ops/ExpansionSettingsForm'; // v1.2 expansion
 import type { ExpansionSettings } from '@/features/expansion/types';
+import { Siren } from 'lucide-react'; // hero safety
+import { SafetySettingsForm } from '../incidents/SafetySettingsForm'; // hero safety
 
 type Company = { name: string; legalName: string; taxId: string; address: string; supportPhone: string; supportWhatsapp: string; email: string; logoUrl: string };
 type Notifs = { customerSmsOnCreated: boolean; onOutForDelivery: boolean; onDelivered: boolean; onFailed: boolean; onReturned: boolean; channel: 'SMS' | 'WHATSAPP' };
@@ -33,7 +35,7 @@ type Branding = { primaryColor: string };
 type SettingRow<T> = { key: string; description: string; value: T; defaults: T; isDefault: boolean; updatedAt: string | null; updatedBy: { id: string; name: string } | null };
 type PublicSettings = { company: Pick<Company, 'name' | 'supportPhone' | 'supportWhatsapp' | 'logoUrl' | 'email'>; branding: Branding };
 
-const GROUPS = ['company', 'notifications', 'operations', 'branding', 'integrity', 'finance', 'money2', 'platform', 'customer', 'security', 'growth', 'expansion'] as const; // v1.2 money2, customer, security, growth
+const GROUPS = ['company', 'notifications', 'operations', 'branding', 'integrity', 'finance', 'money2', 'platform', 'customer', 'security', 'growth', 'expansion', 'safety'] as const; // v1.2 money2, customer, security, growth
 type Group = (typeof GROUPS)[number];
 
 export default function SettingsPage() {
@@ -52,7 +54,7 @@ function Inner() {
   const onCompany = useCallback((c: Partial<Company>) => setDraftBrand((d) => ({ ...d, company: c })), []);
   const onBranding = useCallback((b: Partial<Branding>) => setDraftBrand((d) => ({ ...d, branding: b })), []);
   const row = <T,>(k: Group) => q.data?.find((r) => r.key === k) as SettingRow<T> | undefined;
-  const icons: Record<Group, ReactNode> = { company: <Building2 className="h-4 w-4" />, notifications: <Bell className="h-4 w-4" />, operations: <Settings2 className="h-4 w-4" />, branding: <Palette className="h-4 w-4" />, integrity: <ShieldCheck className="h-4 w-4" />, finance: <Banknote className="h-4 w-4" />, platform: <Sparkles className="h-4 w-4" />, customer: <UserRoundCheck className="h-4 w-4" /> /* v1.2 customer */, security: <LockKeyhole className="h-4 w-4" /> /* v1.2 security */, growth: <Rocket className="h-4 w-4" /> /* v1.2 growth */, money2: <Coins className="h-4 w-4" /> /* v1.2 money */, expansion: <Warehouse className="h-4 w-4" /> /* v1.2 expansion */ };
+  const icons: Record<Group, ReactNode> = { company: <Building2 className="h-4 w-4" />, notifications: <Bell className="h-4 w-4" />, operations: <Settings2 className="h-4 w-4" />, branding: <Palette className="h-4 w-4" />, integrity: <ShieldCheck className="h-4 w-4" />, finance: <Banknote className="h-4 w-4" />, platform: <Sparkles className="h-4 w-4" />, customer: <UserRoundCheck className="h-4 w-4" /> /* v1.2 customer */, security: <LockKeyhole className="h-4 w-4" /> /* v1.2 security */, growth: <Rocket className="h-4 w-4" /> /* v1.2 growth */, money2: <Coins className="h-4 w-4" /> /* v1.2 money */, expansion: <Warehouse className="h-4 w-4" /> /* v1.2 expansion */, safety: <Siren className="h-4 w-4" /> /* hero safety */ };
   const tab = (GROUPS as readonly string[]).includes(s.tab) ? (s.tab as Group) : 'company';
   return (
     <div>
@@ -75,6 +77,7 @@ function Inner() {
             {tab === 'growth' && row('growth') && <GrowthSettingsForm row={row('growth') as Parameters<typeof GrowthSettingsForm>[0]['row']} />} {/* v1.2 growth */}
             {tab === 'money2' && row('money2') && <Money2SettingsForm row={row('money2') as Parameters<typeof Money2SettingsForm>[0]['row']} />}{/* v1.2 money */}
             {tab === 'expansion' && row<ExpansionSettings>('expansion') && <ExpansionSettingsForm row={row<ExpansionSettings>('expansion')! as Parameters<typeof ExpansionSettingsForm>[0]['row']} />}
+            {tab === 'safety' && row('safety') && <SafetySettingsForm row={row('safety') as Parameters<typeof SafetySettingsForm>[0]['row']} />} {/* hero safety */}
           </div>
           <PublicPreview draft={draftBrand} />
         </div>

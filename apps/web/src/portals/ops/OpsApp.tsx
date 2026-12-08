@@ -15,6 +15,9 @@ import { PageLoader } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import './i18n';
 import '@/features/expansion/i18n'; // v1.2 expansion
+import { Siren } from 'lucide-react'; // hero safety
+import { SosAlertBanner } from './pages/incidents/SosAlertBanner'; // hero safety
+import { IncidentsNavBadge } from './pages/incidents/live'; // hero safety
 
 const p = {
   Dashboard: lazy(() => import('./pages/dashboard/DashboardPage')),
@@ -76,6 +79,9 @@ const p = {
   Warehouse: lazy(() => import('@/features/expansion/ops/WarehousePage')),
   Transfers: lazy(() => import('@/features/expansion/ops/TransfersPage')),
   Manifest: lazy(() => import('@/features/expansion/ops/ManifestPage')),
+  // hero safety
+  Incidents: lazy(() => import('./pages/incidents/IncidentsPage')),
+  IncidentDetail: lazy(() => import('./pages/incidents/IncidentDetailPage')),
 };
 
 export default function OpsApp() {
@@ -85,6 +91,7 @@ export default function OpsApp() {
       items: [
         { to: '/ops', end: true, label: t('ops.nav.dashboard'), icon: <LayoutDashboard /> },
         { to: '/ops/live', label: t('ops.nav.live'), icon: <Radar />, permission: 'couriers.track' },
+        { to: '/ops/incidents', label: t('ops.nav.incidents'), icon: <Siren />, permission: 'couriers.track', badge: <IncidentsNavBadge /> }, // hero safety
         { to: '/ops/analytics', label: t('ops.nav.analytics'), icon: <BarChart3 />, permission: 'analytics.read' },
         { to: '/ops/market', label: t('ops.nav.market'), icon: <Store />, permission: 'analytics.read' }, // v1.2 market
       ],
@@ -157,6 +164,7 @@ export default function OpsApp() {
 
   return (
     <AppShell nav={nav} title={t('ops.shell.title')} profilePath="/ops/profile" notificationsPath="/ops/notifications" headerExtra={<span className="hidden items-center gap-2 text-sm text-ink-500 md:flex"><Map className="h-4 w-4" />{t('ops.header.network')}</span>}>
+      <SosAlertBanner /> {/* hero safety */}
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route index element={<p.Dashboard />} />
@@ -218,6 +226,8 @@ export default function OpsApp() {
           <Route path="warehouse" element={<p.Warehouse />} />
           <Route path="transfers" element={<p.Transfers />} />
           <Route path="transfers/:id" element={<p.Manifest />} />
+          <Route path="incidents" element={<p.Incidents />} /> {/* hero safety */}
+          <Route path="incidents/:id" element={<p.IncidentDetail />} /> {/* hero safety */}
           <Route path="*" element={<Navigate to="/ops" replace />} />
         </Routes>
       </Suspense>

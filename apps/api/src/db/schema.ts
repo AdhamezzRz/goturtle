@@ -2506,3 +2506,67 @@ export const heroClientActions = mysqlTable(
   },
   (t) => [uniqueIndex('hero_client_actions_uq').on(t.courierId, t.clientActionId), index('hero_client_actions_order_idx').on(t.orderId)],
 );
+
+// ---------------------------------------------------------------------------
+//  Hero safety: SOS and "report a problem" incidents
+// ---------------------------------------------------------------------------
+import { INCIDENT_STATUSES as SafetyIncidentStatuses, INCIDENT_TYPES as SafetyIncidentTypes } from '@goturtle/shared';
+
+/** An SOS or a problem a hero reported from the road. Ops acknowledges and resolves it. */
+export const heroIncidents = mysqlTable(
+  'hero_incidents',
+  {
+    id: id(),
+    code: varchar({ length: 24 }).notNull().unique(), // IN-000042
+    courierId: ref().notNull().references(() => couriers.id, { onDelete: 'cascade' }),
+    /** The hero's home hub when reported (routes the alert to that hub's staff). */
+    hubId: ref().references(() => hubs.id, { onDelete: 'set null' }),
+    orderId: ref().references(() => orders.id, { onDelete: 'set null' }),
+    type: mysqlEnum(SafetyIncidentTypes).notNull(),
+    status: mysqlEnum(SafetyIncidentStatuses).notNull().default('OPEN'),
+    /** Client-generated id so a retried send on a weak network never creates a second report. */
+    clientRef: varchar({ length: 40 }),
+    note: varchar({ length: 1000 }),
+    photoUrl: varchar({ length: 500 }),
+    /** Where the hero was when reporting. */
+    lat: double(),
+    lng: double(),
+    accuracyM: double(),
+    /** Latest streamed position (SOS). */
+    lastLat: double(),
+    lastLng: double(),
+    lastAccuracyM: double(),
+    lastPositionAt: ts(),
+    /** Support ticket opened for non-SOS reports. */
+    ticketId: ref().references(() => tickets.id, { onDelete: 'set null' }),
+    acknowledgedAt: ts(),
+    acknowledgedById: ref().references(() => users.id, { onDelete: 'set null' }),
+    resolvedAt: ts(),
+    resolvedById: ref().references(() => users.id, { onDelete: 'set null' }),
+    resolutionNote: varchar({ length: 1000 }),
+    cancelledAt: ts(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('hinc_status_time_idx').on(t.status, t.createdAt),
+    index('hinc_courier_time_idx').on(t.courierId, t.createdAt),
+    index('hinc_hub_status_idx').on(t.hubId, t.status),
+    uniqueIndex('hinc_courier_ref_uq').on(t.courierId, t.clientRef),
+  ],
+);
+
+/** Positions streamed while an incident is open (one every ≥ 5 s). */
+export const heroIncidentPositions = mysqlTable(
+  'hero_incident_positions',
+  {
+    id: id(),
+    incidentId: ref().notNull().references(() => heroIncidents.id, { onDelete: 'cascade' }),
+    lat: double().notNull(),
+    lng: double().notNull(),
+    accuracyM: double(),
+    battery: int(),
+    recordedAt: createdAt(),
+  },
+  (t) => [index('hincpos_incident_time_idx').on(t.incidentId, t.recordedAt)],
+);
