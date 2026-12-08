@@ -124,7 +124,8 @@ export async function start(): Promise<NestExpressApplication> {
   assertValidConfig();
   if (config.dbAutoMigrate) {
     log.log('Applying database migrations…');
-    await runMigrations(config.databaseUrl);
+    const applied = await runMigrations(config.databaseUrl);
+    log.log(applied.length ? `Applied ${applied.length} migration(s): ${applied.join(', ')}` : 'Database schema is up to date');
   }
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false, bufferLogs: false });
   configureApp(app);
