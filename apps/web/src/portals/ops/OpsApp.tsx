@@ -3,12 +3,13 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import {
   Banknote, BarChart3, Bike, Boxes, Building2, CalendarClock, Cog, FileClock, Headphones, LayoutDashboard, Map, Network,
   PackageSearch, Plug, Radar, ReceiptText, ScanLine, Server, Tags, Truck, Users, UserSquare2, Wallet,
-  ShieldCheck, FileWarning, Handshake, TrendingUp, HandCoins, QrCode,
+  ShieldCheck, FileWarning, Handshake, TrendingUp, HandCoins, QrCode, Warehouse, ArrowLeftRight,
 } from 'lucide-react';
 import { AppShell, type NavGroup } from '@/components/layout/AppShell';
 import { PageLoader } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import './i18n';
+import '@/features/expansion/i18n'; // v1.2 expansion
 
 const p = {
   Dashboard: lazy(() => import('./pages/dashboard/DashboardPage')),
@@ -52,6 +53,10 @@ const p = {
   Collections: lazy(() => import('./pages/finance/CollectionsPage')),
   Partners: lazy(() => import('./pages/partners/PartnersPage')),
   Forecast: lazy(() => import('./pages/forecast/ForecastPage')),
+  // v1.2 expansion — warehouse floor and hub-to-hub transfers
+  Warehouse: lazy(() => import('@/features/expansion/ops/WarehousePage')),
+  Transfers: lazy(() => import('@/features/expansion/ops/TransfersPage')),
+  Manifest: lazy(() => import('@/features/expansion/ops/ManifestPage')),
 };
 
 export default function OpsApp() {
@@ -71,6 +76,8 @@ export default function OpsApp() {
         { to: '/ops/pickups', label: t('ops.nav.pickups'), icon: <Boxes />, permission: 'pickups.read' },
         { to: '/ops/dispatch', label: t('ops.nav.dispatch'), icon: <Truck />, permission: 'runsheets.read' },
         { to: '/ops/hub', label: t('ops.nav.hub'), icon: <ScanLine />, permission: 'hubs.scan' },
+        { to: '/ops/transfers', label: t('exp.nav.transfers'), icon: <ArrowLeftRight />, permission: 'orders.read' },
+        { to: '/ops/warehouse', label: t('exp.nav.warehouse'), icon: <Warehouse />, permission: 'orders.read' },
         { to: '/ops/customers', label: t('ops.nav.customers'), icon: <UserSquare2 />, permission: 'orders.read' },
         { to: '/ops/tickets', label: t('ops.nav.tickets'), icon: <Headphones />, permission: 'tickets.read' },
         { to: '/ops/integrity', label: t('ops.nav.integrity'), icon: <ShieldCheck />, permission: 'orders.read' },
@@ -162,6 +169,9 @@ export default function OpsApp() {
           <Route path="finance/collections" element={<p.Collections />} />
           <Route path="partners" element={<p.Partners />} />
           <Route path="forecast" element={<p.Forecast />} />
+          <Route path="warehouse" element={<p.Warehouse />} />
+          <Route path="transfers" element={<p.Transfers />} />
+          <Route path="transfers/:id" element={<p.Manifest />} />
           <Route path="*" element={<Navigate to="/ops" replace />} />
         </Routes>
       </Suspense>
