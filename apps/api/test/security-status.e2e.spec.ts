@@ -55,19 +55,24 @@ describe('Security — public status page (e2e)', () => {
   });
 
   it('marks notifications degraded when a channel mostly fails, and jobs down when nothing ran', async () => {
-    await t.db.insert(notifications).values(
-      Array.from({ length: 6 }, () => ({ channel: 'SMS' as const, recipient: '+201000000999', template: 'status_test', body: 'x', status: 'FAILED' as const, error: 'gateway 503' })),
-    );
-    await t.db.update(jobLocks).set({ lastRunAt: new Date(Date.now() - 3_600_000) });
-    const checks = await svc.checks();
-    const notif = checks.find((c) => c.component === 'notifications')!;
-    expect(notif.state).toBe('degraded');
-    expect(notif.detail.sms).toBe('down');
-    expect((notif.internal as any).channels.SMS).toMatchObject({ provider: 'console', sandbox: true, failed: 6, sent: 0 });
-    expect(checks.find((c) => c.component === 'jobs')!.state).toBe('down');
-
-    await t.db.delete(notifications).where(eq(notifications.template, 'status_test'));
-    await t.db.update(jobLocks).set({ lastRunAt: new Date() });
+    // Other spec files may have sent SMS in the last hour: fail more than they sent.
+    const before = ((await svc.checks()).find((c) => c.component === 'notifications')!.internal as any).channels.SMS as { sent: number; failed: number };
+    const n = Math.max(6, before.sent - before.failed + 1);
+    try {
+      await t.db.insert(notifications).values(
+        Array.from({ length: n }, () => ({ channel: 'SMS' as const, recipient: '+201000000999', template: 'status_test', body: 'x', status: 'FAILED' as const, error: 'gateway 503' })),
+      );
+      await t.db.update(jobLocks).set({ lastRunAt: new Date(Date.now() - 3_600_000) });
+      const checks = await svc.checks();
+      const notif = checks.find((c) => c.component === 'notifications')!;
+      expect(notif.state).toBe('degraded');
+      expect(notif.detail.sms).toBe(before.sent === 0 ? 'down' : 'degraded');
+      expect((notif.internal as any).channels.SMS).toMatchObject({ provider: 'console', sandbox: true, failed: before.failed + n, sent: before.sent });
+      expect(checks.find((c) => c.component === 'jobs')!.state).toBe('down');
+    } finally {
+      await t.db.delete(notifications).where(eq(notifications.template, 'status_test'));
+      await t.db.update(jobLocks).set({ lastRunAt: new Date() });
+    }
   });
 
   it('samples into daily rows and turns them into uptime, with gaps as downtime when set', async () => {
