@@ -88,12 +88,12 @@ export default function EarningsPage() {
         <ul className="space-y-2">
           {payouts.data.data.map((p) => (
             <li key={p.id} className="rounded-2xl border border-ink-100 bg-white p-3 dark:border-ink-800 dark:bg-ink-900">
-              <div className="flex items-center justify-between gap-2">
-                <p className="flex items-center gap-2 text-sm font-bold text-ink-900 dark:text-white">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-bold text-ink-900 dark:text-white">
                   <Ltr className="font-mono">{p.code}</Ltr>
                   <Badge tone={p.status === 'PAID' ? 'success' : p.status === 'APPROVED' ? 'info' : p.status === 'CANCELLED' ? 'neutral' : 'warning'} dot>{t(`hero.payout.status.${p.status}`)}</Badge>
                 </p>
-                <Money cents={p.netCents} className="font-display text-lg font-extrabold text-ink-900 dark:text-white" />
+                <Money cents={p.netCents} className="ms-auto font-display text-lg font-extrabold text-ink-900 dark:text-white" />
               </div>
               <p className="mt-1 text-xs text-ink-500">
                 {dateOnly(p.periodStart)} – {dateOnly(p.periodEnd)}
@@ -121,12 +121,12 @@ function TotalsCard({ e }: { e: Earnings }) {
   const rows = MAIN.filter((k) => by[k] && (by[k].count > 0 || ['delivery', 'pickup', 'attempt', 'shift'].includes(k)));
   return (
     <Panel>
-      <div className="flex items-end justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0">
           <p className="text-sm font-semibold text-ink-500">{t('hero.earnings.earned')}</p>
           <Money cents={e.totals.earnedCents} className="font-display text-4xl font-extrabold text-turtle-700 dark:text-turtle-400" />
         </div>
-        <div className="text-end">
+        <div className="ms-auto text-end">
           <p className="text-[11px] font-semibold text-ink-500">{t('hero.earnings.payable')}</p>
           <Money cents={e.payableCents} className="text-base font-bold text-ink-900 dark:text-white" />
         </div>

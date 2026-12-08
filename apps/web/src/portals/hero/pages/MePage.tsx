@@ -346,10 +346,10 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
 
 function Segment({ icon, label, value, onChange, options }: { icon: React.ReactNode; label: string; value: string; onChange: (v: string) => void; options: Array<{ value: string; label: string }> }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-300 [&>svg]:h-4 [&>svg]:w-4">{icon}</span>
-      <span className="min-w-0 flex-1 text-sm font-semibold text-ink-800 dark:text-ink-100">{label}</span>
-      <div className="flex shrink-0 rounded-xl bg-ink-100 p-1 dark:bg-ink-800" role="radiogroup" aria-label={label}>
+      <span className="min-w-[6rem] flex-1 text-sm font-semibold text-ink-800 dark:text-ink-100">{label}</span>
+      <div className="ms-auto flex shrink-0 rounded-xl bg-ink-100 p-1 dark:bg-ink-800" role="radiogroup" aria-label={label}>
         {options.map((o) => (
           <button
             key={o.value}
