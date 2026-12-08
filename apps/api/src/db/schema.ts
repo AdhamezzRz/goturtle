@@ -1260,7 +1260,7 @@ export const backups = mysqlTable(
     fileName: varchar({ length: 120 }).notNull().unique(),
     kind: varchar({ length: 20 }).$type<'SCHEDULED' | 'MANUAL' | 'PRE_RESTORE' | 'FOUND'>().notNull(),
     status: varchar({ length: 20 }).$type<'RUNNING' | 'COMPLETED' | 'FAILED'>().notNull().default('RUNNING'),
-    day: date(), // Cairo day of a scheduled backup (one per day)
+    day: date({ mode: 'string' }), // Cairo day of a scheduled backup (one per day)
     sizeBytes: bigint({ mode: 'number' }).notNull().default(0),
     checksum: varchar({ length: 64 }), // sha256 of the finished file
     tables: jsonOf<string[]>(),
@@ -1328,7 +1328,7 @@ export const errorEvents = mysqlTable(
 export const statusDaily = mysqlTable(
   'status_daily',
   {
-    day: date().notNull(),
+    day: date({ mode: 'string' }).notNull(),
     component: varchar({ length: 30 }).notNull(),
     ok: int().notNull().default(0),
     degraded: int().notNull().default(0),

@@ -1,5 +1,6 @@
 import { Global, Injectable, Module, type OnModuleInit } from '@nestjs/common';
 import { JobsService } from '../../core/jobs.service';
+import { BackupsModule } from '../backups/backups.module';
 import { LoginProtectionService } from './login-protection.service';
 import { SecurityController, TwoFactorLoginController } from './security.controller';
 import { SecurityNotifier } from './security-notifier.service';
@@ -30,6 +31,7 @@ class SecurityHousekeeping implements OnModuleInit {
  */
 @Global()
 @Module({
+  imports: [BackupsModule],
   controllers: [TwoFactorLoginController, SecurityController],
   providers: [SecurityNotifier, LoginProtectionService, SessionsService, TwoFactorService, SecurityHousekeeping],
   exports: [SecurityNotifier, LoginProtectionService, SessionsService, TwoFactorService],
