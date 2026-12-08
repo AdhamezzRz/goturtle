@@ -80,7 +80,7 @@ export function AppShell({ nav, children, title, profilePath, notificationsPath,
           );
         })}
       </div>
-      <div className="flex items-center gap-2 border-t border-white/10 px-5 py-4 text-xs text-white/45"><ArchMark className="h-3.5 w-3.5 text-lime-300/80" />{t('common.poweredBy')} · v1.1</div>
+      <div className="flex items-center gap-2 border-t border-white/10 px-5 py-4 text-xs text-white/45"><ArchMark className="h-3.5 w-3.5 text-lime-300/80" />{t('common.poweredBy')} · v1.2</div>
     </nav>
   );
 

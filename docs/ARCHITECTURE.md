@@ -22,6 +22,20 @@
 - `apps/api` — NestJS 11 + Drizzle ORM (MySQL/MariaDB). See `apps/api/CONVENTIONS.md`.
 - `apps/web` — Vite + React 19 + Tailwind SPA with four code-split portals. See `apps/web/CONVENTIONS.md`.
 
+## v1.2 modules
+Each area lives in its own module and plugs into the existing core through small, marked hooks (`// v1.2 <area>`), never by rewriting it:
+
+| Area | API modules | Web | Hooks into the core |
+|---|---|---|---|
+| Security & reliability | `security`, `backups`, `status` | `features/security` | auth guard (session id, key expiry), auth service (lockout, two-step challenge), a 5xx interceptor, jobs `security.errors` / `status.sample` / backups |
+| Growth | `growth` | `features/growth` | brands service (create with an owner password hash), couriers service on activation, postings for referral bonuses |
+| Customer experience | `customer-experience` | `features/customer` | notifications (delivery receipts, retry backoff, SMS fallback, opt-out), order workflow for reverse legs, postings for return fees |
+| Money & pricing | `payouts` (cash-outs, advances), `surcharges`, `time-slots`, `e-invoicing`, `paymob-live` | `features/money2` | `quote` extras providers in pricing (surcharges, slot fees), hero ledger, Paymob callback |
+| Expansion | `fulfillment`, `linehaul` | `features/expansion` | pricing lane resolver (intercity), order workflow guard `linehaul.route` and effect `linehaul.unbag`, order factory |
+| Market studies | `market` | `features/market` | network API for the map layer; stores aggregates only, never customer names, phones or addresses |
+
+Camera scanning is shared by every portal (`apps/web/src/components/scan`): the browser's own `BarcodeDetector` where it reads Code 128 and QR, otherwise ZXing compiled to WebAssembly, served from our own origin (the CSP allows `'wasm-unsafe-eval'` for this only). Inside the Android app the ML Kit scanner is used instead.
+
 ## Key design decisions
 | Decision | Why |
 |---|---|
