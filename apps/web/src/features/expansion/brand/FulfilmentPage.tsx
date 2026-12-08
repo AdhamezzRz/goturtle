@@ -185,7 +185,7 @@ function ShipModal({ onClose }: { onClose: () => void }) {
             {lines.map((l, i) => (
               <div key={i} className="flex gap-2">
                 <Select className="min-w-0 flex-1" aria-label={t('exp.f.pickProduct')} value={l.productId} placeholder={t('exp.f.pickProduct')} options={options} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, productId: e.target.value } : x)))} />
-                <Input className="ltr w-20" inputMode="numeric" aria-label={t('exp.col.qty')} value={l.qty} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, qty: e.target.value.replace(/\D/g, '') } : x)))} />
+                <div className="w-20 shrink-0"><Input className="ltr" inputMode="numeric" aria-label={t('exp.col.qty')} value={l.qty} onChange={(e) => setLines(lines.map((x, j) => (j === i ? { ...x, qty: e.target.value.replace(/\D/g, '') } : x)))} /></div>
                 <IconButton label={t('action.delete')} icon={<Trash2 className="h-4 w-4" />} disabled={lines.length === 1} onClick={() => setLines(lines.filter((_, j) => j !== i))} />
               </div>
             ))}

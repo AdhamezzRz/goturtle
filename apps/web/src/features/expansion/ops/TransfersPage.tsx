@@ -68,14 +68,14 @@ export default function TransfersPage() {
     { key: 'c', header: t('exp.col.code'), cell: (m) => <Code>{m.code}</Code> },
     { key: 'r', header: `${t('exp.tr.from')} → ${t('exp.tr.to')}`, cell: (m) => <ManifestRoute m={m} /> },
     { key: 's', header: t('common.status'), cell: (m) => <ExpState value={m.status} /> },
-    { key: 'n', header: t('exp.col.parcels'), align: 'end', cell: (m) => <span className="tabular-nums">{num(m.ordersCount)}<span className="ms-1 text-xs text-ink-500">/ {t('exp.tr.bags', { n: num(m.bagsCount) })}</span></span> },
+    { key: 'n', header: t('exp.col.parcels'), align: 'end', cell: (m) => <div className="whitespace-nowrap tabular-nums"><p className="font-semibold">{num(m.ordersCount)}</p><p className="text-xs text-ink-500">{t('exp.tr.bags', { n: num(m.bagsCount) })}</p></div> },
     { key: 'x', header: t('exp.col.result'), hideBelow: 'lg', cell: (m) => (m.status === 'COMPLETED' || m.status === 'RECEIVING' ? <span className="text-xs text-ink-500">{t('exp.tr.counts', { r: num(m.receivedCount), m: num(m.missingCount), e: num(m.extraCount), d: num(m.damagedCount) })}</span> : <span className="text-ink-400">—</span>) },
     { key: 'd', header: t('exp.col.when'), hideBelow: 'md', cell: (m) => <span className="whitespace-nowrap text-sm text-ink-500">{dateTime(m.dispatchedAt ?? m.createdAt)}</span> },
   ];
   return (
     <div className="space-y-5">
       <PageHeader title={t('exp.tr.title')} subtitle={t('exp.tr.subtitle')}
-        actions={<Button icon={<Plus className="h-4 w-4" />} disabled={!hubId} onClick={() => setCreating('')}>{t('exp.tr.new')}</Button>} />
+        actions={<Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreating('')}>{t('exp.tr.new')}</Button>} />
       <div className="flex flex-wrap gap-2">
         <Select className="w-full sm:w-64" aria-label={t('exp.tr.hub')} value={hubId} disabled={!!me?.hubId} placeholder={t('exp.tr.allHubs')}
           onChange={(e) => setS({ hub: e.target.value, page: '1' })}
@@ -109,7 +109,7 @@ export default function TransfersPage() {
           )} />
         {list.data && list.data.meta.totalPages > 1 && <Pagination page={page} totalPages={list.data.meta.totalPages} total={list.data.meta.total} onPage={(n) => setS({ page: String(n) })} />}
       </Card>
-      {creating !== null && hubId && <CreateManifestModal originHubId={hubId} destHubId={creating} onClose={() => setCreating(null)} onCreated={(id) => navigate(`/ops/transfers/${id}`)} />}
+      {creating !== null && <CreateManifestModal originHubId={hubId} destHubId={creating} onClose={() => setCreating(null)} onCreated={(id) => navigate(`/ops/transfers/${id}`)} />}
     </div>
   );
 }
@@ -165,20 +165,21 @@ function CreateManifestModal({ originHubId, destHubId, onClose, onCreated }: { o
   const qc = useQueryClient();
   const hubs = useHubs();
   const [dest, setDest] = useState(destHubId);
+  const [from, setFrom] = useState(originHubId);
   const [f, setF] = useState({ vehicleType: 'VAN', vehiclePlate: '', driverName: '', driverPhone: '' });
   const [notes, setNotes] = useState('');
   const save = useMutation({
-    mutationFn: () => api<Manifest>('/linehaul/manifests', { method: 'POST', body: { originHubId, destHubId: dest, ...vehicleBody(f), notes: notes.trim() || undefined } }),
+    mutationFn: () => api<Manifest>('/linehaul/manifests', { method: 'POST', body: { originHubId: from, destHubId: dest, ...vehicleBody(f), notes: notes.trim() || undefined } }),
     onSuccess: (m) => { toast.success(t('exp.tr.created', { code: m.code })); void qc.invalidateQueries({ queryKey: ['linehaul'] }); onCreated(m.id); },
     onError: (e) => toast.error(errorMessage(e)),
   });
-  const origin = hubs.data?.find((h) => h.id === originHubId);
+  const hubOptions = (hubs.data ?? []).filter((h) => h.isActive).map((h) => ({ value: h.id, label: `${h.code} · ${localName(locale, h.name, h.nameAr)}` }));
   return (
     <Modal open onClose={onClose} size="lg" title={t('exp.tr.new')}
-      footer={<><Button variant="outline" onClick={onClose}>{t('action.cancel')}</Button><Button disabled={!dest} loading={save.isPending} onClick={() => save.mutate()}>{t('exp.tr.new')}</Button></>}>
+      footer={<><Button variant="outline" onClick={onClose}>{t('action.cancel')}</Button><Button disabled={!dest || !from || dest === from} loading={save.isPending} onClick={() => save.mutate()}>{t('exp.tr.new')}</Button></>}>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('exp.tr.from')}>{(id) => <Input id={id} disabled value={origin ? `${origin.code} · ${localName(locale, origin.name, origin.nameAr)}` : ''} />}</Field>
-        <Field label={t('exp.tr.to')} required>{(id) => <Select id={id} value={dest} placeholder={t('exp.wh.pickHub')} onChange={(e) => setDest(e.target.value)} options={(hubs.data ?? []).filter((h) => h.isActive && h.id !== originHubId).map((h) => ({ value: h.id, label: `${h.code} · ${localName(locale, h.name, h.nameAr)}` }))} />}</Field>
+        <Field label={t('exp.tr.from')} required>{(id) => <Select id={id} value={from} disabled={!!originHubId} placeholder={t('exp.wh.pickHub')} onChange={(e) => setFrom(e.target.value)} options={hubOptions} />}</Field>
+        <Field label={t('exp.tr.to')} required>{(id) => <Select id={id} value={dest} placeholder={t('exp.wh.pickHub')} onChange={(e) => setDest(e.target.value)} options={hubOptions.filter((h) => h.value !== from)} />}</Field>
         <VehicleFields f={f} setF={(p) => setF({ ...f, ...p })} />
         <Field label={t('common.notes')} className="sm:col-span-2">{(id) => <Textarea id={id} rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
       </div>

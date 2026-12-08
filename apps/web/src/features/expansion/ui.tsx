@@ -28,7 +28,7 @@ export function Units({ n, className }: { n: number; className?: string }) {
 
 /** Codes, plates and tracking numbers stay left-to-right inside Arabic. */
 export function Code({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn('ltr inline-block font-mono text-[13px] font-semibold', className)}>{children}</span>;
+  return <span className={cn('ltr inline-block whitespace-nowrap font-mono text-[13px] font-semibold', className)}>{children}</span>;
 }
 
 export const localName = (locale: string, en: string | null | undefined, ar: string | null | undefined) => (locale === 'ar' ? ar || en : en || ar) ?? '';

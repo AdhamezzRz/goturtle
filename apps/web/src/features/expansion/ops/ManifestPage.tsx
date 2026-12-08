@@ -128,9 +128,9 @@ export default function ManifestPage() {
       {!bags.length ? (
         <Card><EmptyState icon={<PackagePlus className="h-6 w-6" />} title={t('exp.tr.noBags')} /></Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {bags.map((b) => (
-            <Card key={b.id} padded={false}>
+            <Card key={b.id} padded={false} className="min-w-0">
               <div className="flex items-center justify-between gap-3 border-b border-ink-100 px-4 py-3 dark:border-ink-800">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Code>{b.code}</Code><ExpState value={b.status} />

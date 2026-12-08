@@ -50,7 +50,7 @@ export function ExpansionSettingsForm({ row }: { row: Row }) {
     save.mutate(patch);
   };
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <Card>
         <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -151,18 +151,18 @@ function LaneRow({ lane }: { lane: Lane }) {
   });
   const name = (m: Lane['origin']) => (m ? localName(locale, m.nameEn, m.nameAr) : '—');
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-ink-100 p-3 dark:border-ink-800 lg:flex-row lg:items-end">
-      <div className="flex min-w-0 flex-1 items-center gap-2 font-medium">
-        <span className="truncate">{name(lane.origin)}</span><ArrowLeftRight className="h-4 w-4 shrink-0 text-ink-400" /><span className="truncate">{name(lane.dest)}</span>
-      </div>
-      <div className="grid grid-cols-3 gap-2 lg:flex lg:items-end">
-        <Field label={t('exp.set.tier')} className="lg:w-24">{(id) => <Select id={id} value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })} options={Object.keys(PricingTier).map((k) => ({ value: k, label: k }))} />}</Field>
-        <Field label={t('exp.set.promise')} className="lg:w-28">{(id) => <Input id={id} className="ltr" inputMode="numeric" value={f.promiseHours} onChange={(e) => setF({ ...f, promiseHours: e.target.value.replace(/\D/g, '') })} />}</Field>
-        <Field label={t('exp.set.cutoff')} className="lg:w-24">{(id) => <Input id={id} className="ltr" inputMode="numeric" value={f.cutoffHour} onChange={(e) => setF({ ...f, cutoffHour: e.target.value.replace(/\D/g, '').slice(0, 2) })} trailing={<span className="text-xs">:00</span>} />}</Field>
-      </div>
-      <div className="flex items-center justify-between gap-3 lg:justify-end">
+    <div className="space-y-3 rounded-xl border border-ink-100 p-3 dark:border-ink-800">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 font-medium">
+          <span>{name(lane.origin)}</span><ArrowLeftRight className="h-4 w-4 shrink-0 text-ink-400" /><span>{name(lane.dest)}</span>
+        </div>
         <Switch checked={f.isActive} onChange={(v) => setF({ ...f, isActive: v })} label={t('exp.set.laneActive')} />
-        <Button size="sm" disabled={!dirty || !valid} loading={save.isPending} onClick={() => save.mutate()}>{t('action.save')}</Button>
+      </div>
+      <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] items-end gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
+        <Field label={t('exp.set.tier')}>{(id) => <Select id={id} value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })} options={Object.keys(PricingTier).map((k) => ({ value: k, label: k }))} />}</Field>
+        <Field label={t('exp.set.promise')}>{(id) => <Input id={id} className="ltr" inputMode="numeric" value={f.promiseHours} onChange={(e) => setF({ ...f, promiseHours: e.target.value.replace(/\D/g, '') })} />}</Field>
+        <Field label={t('exp.set.cutoff')}>{(id) => <Input id={id} className="ltr" inputMode="numeric" value={f.cutoffHour} onChange={(e) => setF({ ...f, cutoffHour: e.target.value.replace(/\D/g, '').slice(0, 2) })} trailing={<span className="text-xs">:00</span>} />}</Field>
+        <Button className="col-span-3 sm:col-span-1" size="sm" disabled={!dirty || !valid} loading={save.isPending} onClick={() => save.mutate()}>{t('action.save')}</Button>
       </div>
     </div>
   );
