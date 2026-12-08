@@ -114,6 +114,32 @@ export interface PlatformSettings {
   routingProvider: 'haversine' | 'osrm' | 'google';
 }
 
+// v1.2 growth
+/** Self-signup, public price calculator, hero recruitment & training, referrals. */
+export interface GrowthSettings {
+  /** Public /signup accepts new brand applications. */
+  signupEnabled: boolean;
+  /** Public /join accepts new hero applications. */
+  recruitmentEnabled: boolean;
+  /** Public /pricing calculator is available. */
+  calculatorEnabled: boolean;
+  /** Pricing plan the public calculator quotes from ('' = the default plan). */
+  calculatorPlanId: string;
+  /** Largest KYC / onboarding document an applicant may upload (MB). */
+  maxDocumentMb: number;
+  /** A hero applicant must pass the training quiz before activation. */
+  trainingRequired: boolean;
+  trainingPassMarkPct: number;
+  trainingQuestionsPerAttempt: number;
+  referralsEnabled: boolean;
+  /** Bonus for inviting a hero, paid once that hero completes `heroReferralDeliveries` deliveries. */
+  heroReferralBonusCents: number;
+  heroReferralDeliveries: number;
+  /** Bonus for inviting a brand, paid once that brand has `brandReferralOrders` delivered orders. */
+  brandReferralBonusCents: number;
+  brandReferralOrders: number;
+}
+
 export interface SettingsMap {
   company: CompanySettings;
   notifications: NotificationSettings;
@@ -122,6 +148,7 @@ export interface SettingsMap {
   integrity: IntegritySettings;
   finance: FinanceSettings;
   platform: PlatformSettings;
+  growth: GrowthSettings; // v1.2 growth
 }
 export type SettingKey = keyof SettingsMap;
 
@@ -282,6 +309,40 @@ export const SETTINGS: { [K in SettingKey]: SettingDefinition<SettingsMap[K]> } 
       forecastEvents: { type: 'list', max: 50, item: checkForecastEvent },
       partnerFeeCents: { type: 'int', min: 0, max: 1_000_000 },
       routingProvider: { type: 'enum', values: ['haversine', 'osrm', 'google'] },
+    },
+  },
+  // v1.2 growth
+  growth: {
+    description: 'Brand self-signup, public price calculator, hero recruitment & training, referral bonuses',
+    defaults: {
+      signupEnabled: true,
+      recruitmentEnabled: true,
+      calculatorEnabled: true,
+      calculatorPlanId: '',
+      maxDocumentMb: 5,
+      trainingRequired: true,
+      trainingPassMarkPct: 80,
+      trainingQuestionsPerAttempt: 5,
+      referralsEnabled: true,
+      heroReferralBonusCents: 20_000,
+      heroReferralDeliveries: 30,
+      brandReferralBonusCents: 30_000,
+      brandReferralOrders: 20,
+    },
+    fields: {
+      signupEnabled: { type: 'boolean' },
+      recruitmentEnabled: { type: 'boolean' },
+      calculatorEnabled: { type: 'boolean' },
+      calculatorPlanId: { type: 'string', max: 32, pattern: /^[a-z0-9]+$/ },
+      maxDocumentMb: { type: 'int', min: 1, max: 8 },
+      trainingRequired: { type: 'boolean' },
+      trainingPassMarkPct: { type: 'int', min: 1, max: 100 },
+      trainingQuestionsPerAttempt: { type: 'int', min: 1, max: 50 },
+      referralsEnabled: { type: 'boolean' },
+      heroReferralBonusCents: { type: 'int', min: 0, max: 10_000_000 },
+      heroReferralDeliveries: { type: 'int', min: 1, max: 10_000 },
+      brandReferralBonusCents: { type: 'int', min: 0, max: 10_000_000 },
+      brandReferralOrders: { type: 'int', min: 1, max: 100_000 },
     },
   },
 };

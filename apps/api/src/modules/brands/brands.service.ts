@@ -145,7 +145,8 @@ export class BrandsService {
 
   // ------------------------------------------------------------------ writes
 
-  async create(dto: CreateBrandDto, actor: Principal, meta: RequestMetaInfo) {
+  // v1.2 growth: `ownerPasswordHash` keeps the password an approved applicant chose at signup (no temporary password is sent).
+  async create(dto: CreateBrandDto, actor: Principal, meta: RequestMetaInfo, opts: { ownerPasswordHash?: string } = {}) {
     const result = await this.db.transaction(async (tx) => {
       await this.assertCodeFree(tx, dto.code);
       const phone = this.phone(dto.phone);
@@ -163,16 +164,17 @@ export class BrandsService {
         })
         .$returningId();
       const owner = await this.users.createAccount(tx, { ...dto.owner, role: 'BRAND_OWNER', brandId: row.id });
+      if (opts.ownerPasswordHash) await tx.update(users).set({ passwordHash: opts.ownerPasswordHash }).where(eq(users.id, owner.user.id)); // v1.2 growth
       const location = await this.insertLocation(tx, row.id, { ...dto.location, isDefault: true }, { name: owner.user.name, phone: owner.user.phone });
       const brand = await this.load(row.id, tx);
       await this.audit.record(actor, { action: 'brand.create', entity: 'Brand', entityId: row.id, after: brand }, meta, tx);
       return { brand, owner, location };
     });
-    this.users.emitInvited(result.owner.user, result.owner.temporaryPassword!);
+    if (!opts.ownerPasswordHash) this.users.emitInvited(result.owner.user, result.owner.temporaryPassword!); // v1.2 growth
     return {
       brand: this.present(result.brand, { payout: true }),
       owner: publicUser(result.owner.user),
-      temporaryPassword: result.owner.temporaryPassword,
+      temporaryPassword: opts.ownerPasswordHash ? null : result.owner.temporaryPassword, // v1.2 growth
       location: result.location,
     };
   }
