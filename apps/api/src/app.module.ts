@@ -11,6 +11,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { DeliveryIntegrityModule } from './modules/delivery-integrity/delivery-integrity.module';
 import { AddressBookModule } from './modules/address-book/address-book.module';
 import { MoneyProgramsModule } from './modules/money-programs/money-programs.module';
+import { ExpansionModule } from './modules/fulfillment/expansion.module'; // v1.2 expansion
 import { ClaimsModule } from './modules/claims/claims.module';
 import { OrderLinksModule } from './modules/order-links/order-links.module';
 import { PartnersModule } from './modules/partners/partners.module';
@@ -82,6 +83,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
     PartnersModule,
     ForecastingModule,
     PushModule,
+    ExpansionModule, // v1.2 expansion
   ],
   providers: [
     BootstrapService,
