@@ -8,7 +8,7 @@ import { num } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/i18n';
 import {
-  BarRow, Figs, Section, TableCard, dayName, dec, egp, hourName, joinList, monthName, p0, regionAreaNames, successColor, td, tdn, th, thn, useNames, useTaskText,
+  BarRow, Figs, Section, TableCard, dayName, dd, dec, egp, hourName, joinList, monthName, p0, regionAreaNames, successColor, td, tdn, th, thn, useNames, useTaskText,
 } from './shared';
 import { MEASURES, type LaunchTask, type MarketSummary, type PositionKey, type TaskPhase } from './types';
 
@@ -24,7 +24,7 @@ export function Verdict({ s }: { s: MarketSummary }) {
   const region = rec ? s.clusters.find((c) => c.key === rec.cluster) : null;
   const regionAreas = rec ? rec.areas.map((a) => names.area(a.key)) : [];
   return (
-    <section id="verdict" className="scroll-mt-28">
+    <section id="verdict" className="scroll-mt-32">
       <div className="overflow-hidden rounded-3xl bg-turtle-800 p-5 text-white shadow-card sm:p-8 dark:bg-turtle-950">
         {region ? (
           <>
@@ -36,7 +36,7 @@ export function Verdict({ s }: { s: MarketSummary }) {
                 oneIn: num(Math.max(1, Math.round(T.n / Math.max(1, region.n)))),
                 areas: joinList(regionAreas),
                 failPct: p0(100 - (region.successPct ?? 0)),
-                days: dec(region.leadMedian),
+                days: dd(region.leadMedian),
                 late: num(T.late),
               })}
             </p>
@@ -91,7 +91,7 @@ export function Rescue({ s }: { s: MarketSummary }) {
           <div key={p.key} className="rounded-2xl border border-ink-100 bg-white p-4 shadow-card dark:border-ink-800 dark:bg-ink-900" style={{ borderInlineStartWidth: 4, borderInlineStartColor: POS_COLOR[p.key] }}>
             <div className="font-display text-2xl font-bold tabular-nums text-ink-900 dark:text-white">{num(p.n)}</div>
             <div className="text-sm font-medium text-ink-600 dark:text-ink-300">{t(`market.pos.${p.key}`)} · <span className="ltr">{egp(p.valueCents)}</span></div>
-            <p className="mt-2 text-sm leading-relaxed text-ink-600 dark:text-ink-300">{t(`market.posAct.${p.key}`, { days: dec(p.medianDays ?? 0) })}</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-600 dark:text-ink-300">{t(`market.posAct.${p.key}`, { days: dd(p.medianDays ?? 0) })}</p>
           </div>
         ))}
       </div>
@@ -114,7 +114,7 @@ export function Rescue({ s }: { s: MarketSummary }) {
                 {couriers.map((c) => (
                   <tr key={c.name}>
                     <td className={td}>
-                      <span className="font-medium">{c.name}</span>
+                      <bdi className="font-medium">{c.name}</bdi>
                       {c.company && <Badge tone="warning" className="ms-2">{t('market.rescue.company')}</Badge>}
                     </td>
                     <td className={tdn}>{num(c.n)}</td>
@@ -133,7 +133,7 @@ export function Rescue({ s }: { s: MarketSummary }) {
             {s.pending.n > 0 && <li className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-sand-500" />{t('market.rescue.alsoPending', { n: num(s.pending.n), value: egp(s.pending.valueCents), over3: num(s.pending.over3) })}</li>}
             {s.duplicateCancellations > 0 && <li className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-sand-500" />{t('market.rescue.alsoDuplicates', { n: num(s.duplicateCancellations) })}</li>}
             {company && (
-              <li className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />{t('market.rescue.alsoCompany', { n: num(company.n), ofd: num(company.outForDelivery), days: dec(company.medianLateDays ?? 0), value: egp(company.ofdValueCents) })}</li>
+              <li className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />{t('market.rescue.alsoCompany', { n: num(company.n), ofd: num(company.outForDelivery), days: dd(company.medianLateDays ?? 0), value: egp(company.ofdValueCents) })}</li>
             )}
             <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-turtle-600" />{t('market.rescue.alsoRule')}</li>
           </ul>
@@ -229,10 +229,10 @@ export function Demand({ s }: { s: MarketSummary }) {
         </div>
         <div className="h-64 sm:h-72" dir="ltr">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -12 }} barCategoryGap={1}>
+            <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap={1}>
               <CartesianGrid vertical={false} stroke={th0.grid} />
               <XAxis dataKey="d" reversed={dir === 'rtl'} tickFormatter={(d: string) => dayName(d)} tick={th0.tick} axisLine={{ stroke: th0.axis }} tickLine={false} interval="preserveStartEnd" minTickGap={28} />
-              <YAxis orientation={dir === 'rtl' ? 'right' : 'left'} allowDecimals={false} tick={th0.tick} axisLine={false} tickLine={false} width={44} tickFormatter={(v: number) => num(v)} />
+              <YAxis orientation={dir === 'rtl' ? 'right' : 'left'} allowDecimals={false} tick={th0.tick} axisLine={false} tickLine={false} width={52} tickFormatter={(v: number) => num(v)} />
               <Tooltip
                 cursor={{ fill: th0.dark ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.04)' }}
                 content={<ChartTooltip labelFormat={(l) => dayName(String(l), { weekday: 'short', day: 'numeric', month: 'short' })} format={(v) => num(v)} />}
@@ -265,7 +265,7 @@ export function Scorecard({ s }: { s: MarketSummary }) {
   const leads = MEASURES.filter((m) => top.parts[m] >= 99).map((m) => t(`market.measure.${m}`));
   const eq = sc.sensitivity.equalWeightsWinner;
   const equal = eq === top.cluster ? t('market.score.equalYes') : eq ? t('market.score.equalNo', { winner: names.cluster(eq) }) : '';
-  const weights = joinList(MEASURES.map((m) => `${t(`market.measure.${m}`)} ${p0(sc.weights[m])}%`));
+  const weights = joinList(MEASURES.map((m) => `${t(`market.measure.${m}`)} ${p0(sc.weights[m] <= 1 ? sc.weights[m] * 100 : sc.weights[m])}%`));
   const byKey = new Map(s.clusters.map((c) => [c.key, c]));
   return (
     <Section
@@ -331,14 +331,16 @@ export function RegionAreas({ s }: { s: MarketSummary }) {
   if (!rec) return null;
   const rows = rec.areas.map((a) => ({ ...a, m: names.areas.get(a.key)! })).filter((r) => r.m).sort((a, b) => b.m.n - a.m.n);
   const fee = new Map(rec.feesByArea.map((f) => [f.key, f.feeCents]));
-  const sorted = rows.filter((r) => r.m.successPct != null && r.m.n >= 20).sort((a, b) => (b.m.successPct ?? 0) - (a.m.successPct ?? 0));
-  const best = sorted[0];
-  const worst = sorted.slice(-3).filter((r) => r !== best && (r.m.successPct ?? 100) < 55);
+  // The biggest area that already works vs. the biggest ones that fail most.
+  const known = rows.filter((r) => r.m.successPct != null && r.m.n >= 20);
+  const best = known.find((r) => (r.m.successPct ?? 0) >= 55) ?? [...known].sort((a, b) => (b.m.successPct ?? 0) - (a.m.successPct ?? 0))[0];
+  const worst = known.filter((r) => r !== best && (r.m.successPct ?? 100) < 50).slice(0, 3);
+  const wp = worst.map((w) => w.m.successPct ?? 0);
   return (
     <Section
       id="region"
       title={t('market.region.title')}
-      lede={best && worst.length ? t('market.region.lede', { best: names.area(best.key), bestPct: p0(best.m.successPct), worst: joinList(worst.map((w) => names.area(w.key))), worstPct: p0(Math.min(...worst.map((w) => w.m.successPct ?? 0))) }) : undefined}
+      lede={best && worst.length ? t('market.region.lede', { best: names.area(best.key), bestPct: p0(best.m.successPct), worst: joinList(worst.map((w) => names.area(w.key))), worstPct: Math.round(Math.min(...wp)) === Math.round(Math.max(...wp)) ? p0(wp[0]) : `${p0(Math.min(...wp))}–${p0(Math.max(...wp))}` }) : undefined}
     >
       <TableCard>
         <table className="w-full">
@@ -419,7 +421,7 @@ export function Plan({ s, tasks }: { s: MarketSummary; tasks: LaunchTask[] }) {
       />
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-600 dark:text-ink-300">
         <label htmlFor="mk-drops">{t('market.size.drops')}</label>
-        <Input id="mk-drops" type="number" min={5} max={200} value={drops} onChange={(e) => setDrops(Number(e.target.value))} className="w-24" />
+        <div className="w-24"><Input id="mk-drops" type="number" min={5} max={200} value={drops} onChange={(e) => setDrops(Number(e.target.value))} /></div>
       </div>
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         {PLAN_PHASES.map((p) => (
@@ -456,7 +458,7 @@ export function Plan({ s, tasks }: { s: MarketSummary; tasks: LaunchTask[] }) {
               if (!r) return null;
               return (
                 <tr key={k}>
-                  <td className={td}>{t(`market.target.${k}`)}</td>
+                  <td className={cn(td, 'min-w-[11rem]')}>{t(`market.target.${k}`)}</td>
                   <td className={tdn}>{fmtT(k, r.today)}</td>
                   <td className={tdn}>{fmtT(k, r.day30)}</td>
                   <td className={cn(tdn, 'font-bold')}>{fmtT(k, r.day90)}</td>
@@ -524,7 +526,7 @@ export function NextRegions({ s }: { s: MarketSummary }) {
         {rec.next.map((n) => {
           const c = names.clusters.get(n.cluster);
           if (!c) return null;
-          const p = Object.fromEntries(Object.entries(n.params).map(([k, v]) => [k, k === 'days' || k === 'normal' || k === 'normalDay' ? dec(v) : num(v)]));
+          const p = Object.fromEntries(Object.entries(n.params).map(([k, v]) => [k, k === 'days' || k === 'normal' || k === 'normalDay' ? dd(v) : num(v)]));
           return (
             <Card key={n.cluster}>
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -560,7 +562,7 @@ export function AllAreas({ s }: { s: MarketSummary }) {
     <Section
       id="areas"
       title={t('market.all.title')}
-      actions={<Input aria-label={t('market.all.filter')} placeholder={t('market.all.filter')} value={q} onChange={(e) => setQ(e.target.value)} leading={<Search className="h-4 w-4" />} className="w-56" />}
+      actions={<Input aria-label={t('market.all.filter')} placeholder={t('market.all.filter')} value={q} onChange={(e) => setQ(e.target.value)} leading={<Search className="h-4 w-4" />} className="w-full sm:w-56" />}
     >
       <TableCard>
         <table className="w-full">

@@ -9,6 +9,9 @@ const loc = () => (getLocale() === 'ar' ? 'ar-EG' : 'en-EG');
 /** Number with a fixed number of decimals (days, rates). */
 export const dec = (n: number | null | undefined, digits = 1) =>
   n == null || !Number.isFinite(n) ? '—' : new Intl.NumberFormat(loc(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
+/** Days in prose: 30, 4.1 (no trailing .0). */
+export const dd = (n: number | null | undefined) =>
+  n == null || !Number.isFinite(n) ? '—' : new Intl.NumberFormat(loc(), { maximumFractionDigits: 1 }).format(n);
 /** A 0..100 percentage, rounded. */
 export const p0 = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? '—' : new Intl.NumberFormat(loc(), { maximumFractionDigits: 0 }).format(n));
 /** Compact EGP from piasters (EGP 6.2M). */
@@ -74,7 +77,7 @@ export function useTaskText(s: MarketSummary) {
     const pos = (k: string) => s.positions.find((p) => p.key === k);
     const company = s.couriers.find((c) => c.company);
     const fmt = (p: Record<string, string | number>) =>
-      Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === 'number' ? (Number.isInteger(v) ? num(v) : dec(v)) : v]));
+      Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === 'number' ? (Number.isInteger(v) ? num(v) : dd(v)) : v]));
     const localParams = (task: LaunchTask): Record<string, string | number> => {
       const raw = { ...(task.templateParams ?? {}) };
       const out: Record<string, string | number> = fmt(raw);
@@ -86,7 +89,10 @@ export function useTaskText(s: MarketSummary) {
           break;
         }
         case 'rescuePending': out.value = egp(s.pending.valueCents); break;
-        case 'rescueCompany': if (company) out.value = egp(company.ofdValueCents); break;
+        case 'rescueCompany':
+          if (company) out.value = egp(company.ofdValueCents);
+          if (raw.courier) out.courier = `\u2068${raw.courier}\u2069`;
+          break;
         case 'hub':
           if (raw.areaKey) out.area = names.area(String(raw.areaKey));
           if (rec?.proposedHub.nearestHub) out.hub = (locale === 'ar' ? rec.proposedHub.nearestHub.nameAr : null) ?? rec.proposedHub.nearestHub.name;
@@ -115,7 +121,7 @@ export function useTaskText(s: MarketSummary) {
 /** Section wrapper with an anchor id and a consistent heading. */
 export function Section({ id, title, lede, children, className, actions }: { id: string; title: ReactNode; lede?: ReactNode; children: ReactNode; className?: string; actions?: ReactNode }) {
   return (
-    <section id={id} className={cn('scroll-mt-28', className)} aria-labelledby={`${id}-h`}>
+    <section id={id} className={cn('scroll-mt-32', className)} aria-labelledby={`${id}-h`}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 max-w-3xl">
           <h2 id={`${id}-h`} className="font-display text-xl font-bold tracking-tight text-ink-900 sm:text-2xl dark:text-white">{title}</h2>

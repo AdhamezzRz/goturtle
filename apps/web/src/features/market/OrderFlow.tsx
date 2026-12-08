@@ -4,7 +4,7 @@ import { Card } from '@/components/ui';
 import { num } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { useI18n } from '@/i18n';
-import { dec, egp, p0 } from './shared';
+import { dd, dec, egp, p0 } from './shared';
 import type { FlowKey, FlowNode, MarketSummary } from './types';
 
 const COLORS: Partial<Record<FlowKey, string>> = {
@@ -37,7 +37,7 @@ function useWidth<T extends HTMLElement>() {
   return [ref, w] as const;
 }
 
-interface Placed { node: FlowNode; col: number; x: number; y: number; h: number }
+interface Placed { node: FlowNode; col: number; x: number; y: number; h: number; ly: number }
 
 /** Sankey-style order flow: placed → (waiting / confirmed / cancelled) → state today. Stuck stages in red. */
 export function OrderFlow({ s }: { s: MarketSummary }) {
@@ -69,10 +69,21 @@ export function OrderFlow({ s }: { s: MarketSummary }) {
         const node = nodes.get(key);
         if (!node) continue;
         const h = Math.max(2, node.n * k);
-        placed.set(key, { node, col: ci, x: xs[ci], y, h });
+        placed.set(key, { node, col: ci, x: xs[ci], y, h, ly: y + h / 2 });
         y += h + gap;
       }
     });
+    // Labels never overlap: push each one below the previous, then pull the column back inside.
+    const minGap = narrow ? 16 : 30;
+    for (let ci = 0; ci < cols.length; ci++) {
+      const col = [...placed.values()].filter((p) => p.col === ci).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < col.length; i++) col[i].ly = Math.max(col[i].ly, col[i - 1].ly + minGap);
+      const over = col.length ? col[col.length - 1].ly - (H - 10) : 0;
+      if (over > 0) {
+        col[col.length - 1].ly -= over;
+        for (let i = col.length - 2; i >= 0; i--) col[i].ly = Math.min(col[i].ly, col[i + 1].ly - minGap);
+      }
+    }
     // Ribbons, stacked at both ends.
     const outOff = new Map<FlowKey, number>();
     const ribbons = s.flow.links
@@ -101,7 +112,7 @@ export function OrderFlow({ s }: { s: MarketSummary }) {
 
   const actionText = (n: FlowNode) => {
     const pos = STUCK_POSITION[n.key];
-    if (pos) return t(`market.posAct.${pos}`, { days: dec(n.medianDays ?? 0) });
+    if (pos) return t(`market.posAct.${pos}`, { days: dd(n.medianDays ?? 0) });
     return t(`market.flowAct.${n.key}`);
   };
 
@@ -131,7 +142,7 @@ export function OrderFlow({ s }: { s: MarketSummary }) {
                   </path>
                 );
               })}
-              {[...layout.placed.values()].map(({ node, col, x, y, h }) => {
+              {[...layout.placed.values()].map(({ node, col, x, y, h, ly }) => {
                 const after = col !== 0 || !narrow;
                 const lx = col === 0 && narrow ? X(x) + (dir === 'rtl' ? 6 : -6) : X(x, nodeW) + (dir === 'rtl' ? -6 : nodeW + 6);
                 const anchor = col === 0 && narrow ? (dir === 'rtl' ? 'start' : 'end') : labelAnchor(after);
@@ -151,7 +162,7 @@ export function OrderFlow({ s }: { s: MarketSummary }) {
                     <rect x={X(x, nodeW)} y={y} width={nodeW} height={h} rx={3} fill={color(node)} stroke={active ? '#DBE64C' : 'transparent'} strokeWidth={active ? 3 : 2} />
                     <text
                       x={lx}
-                      y={y + h / 2}
+                      y={ly}
                       dy={showName ? -2 : 4}
                       textAnchor={anchor}
                       className="fill-ink-900 text-[12px] font-semibold dark:fill-white"

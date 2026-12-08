@@ -1,5 +1,5 @@
 import { useMemo, useState, type DragEvent } from 'react';
-import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Circle, CircleDot, Pencil, Plus, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, Circle, CircleDot, Pencil, Plus, UserRound } from 'lucide-react';
 import { Badge, Button, Card, Field, Input, Modal, ProgressBar, Select, Textarea } from '@/components/ui';
 import { Segmented, useMediaQuery } from '@/portals/ops/components/opsa/ui';
 import { cairoToday, dateOnly, num } from '@/lib/format';
@@ -23,6 +23,8 @@ export function LaunchBoard({ studyId, s, tasks, canEdit }: { studyId: string; s
   const [editing, setEditing] = useState<LaunchTask | null>(null);
   const [adding, setAdding] = useState(false);
   const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
+  // Phase groups the user opened or closed, per column (`TODO:SETUP`). By default a column shows its first phase open.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const today = cairoToday();
 
   const visible = useMemo(() => tasks.filter((x) => phase === 'ALL' || x.phase === phase), [tasks, phase]);
@@ -67,10 +69,22 @@ export function LaunchBoard({ studyId, s, tasks, canEdit }: { studyId: string; s
         )}
         {!list.length && <p className="px-1 py-6 text-center text-sm text-ink-400">{t('market.board.empty')}</p>}
         <div className="space-y-4">
-          {phases.map((p) => (
+          {phases.map((p, pi) => {
+            const gk = `${st}:${p}`;
+            const n = list.filter((x) => x.phase === p).length;
+            const open = toggled[gk] ?? (st !== 'TODO' || pi === 0 || phase !== 'ALL');
+            return (
             <div key={p}>
-              <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-ink-400">{t(`market.board.phase.${p}`)}</p>
-              <ul className="space-y-2">
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setToggled((m) => ({ ...m, [gk]: !open }))}
+                className="mb-1.5 flex w-full items-center justify-between gap-2 rounded-md px-1 py-0.5 text-start text-[11px] font-semibold uppercase tracking-wide text-ink-500 hover:text-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-turtle-500 dark:hover:text-ink-200"
+              >
+                <span>{t(`market.board.phase.${p}`)} <span className="ltr font-medium normal-case text-ink-400">· {num(n)}</span></span>
+                <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 transition-transform', !open && (dir === 'rtl' ? 'rotate-90' : '-rotate-90'))} />
+              </button>
+              {open && <ul className="space-y-2">
                 {list.filter((x) => x.phase === p).map((task) => {
                   const { title, detail } = text(task);
                   const overdue = task.status !== 'DONE' && !!task.dueDate && task.dueDate < today;
@@ -125,9 +139,10 @@ export function LaunchBoard({ studyId, s, tasks, canEdit }: { studyId: string; s
                     </li>
                   );
                 })}
-              </ul>
+              </ul>}
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -136,19 +151,20 @@ export function LaunchBoard({ studyId, s, tasks, canEdit }: { studyId: string; s
   return (
     <div>
       <Card className="mb-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-ink-800 dark:text-ink-100">{t('market.board.progress', { done: num(done), total: num(tasks.length) })}</p>
             <ProgressBar value={tasks.length ? done / tasks.length : 0} className="mt-2" />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              aria-label={t('market.board.phase')}
-              value={phase}
-              onChange={(e) => setPhase(e.target.value as TaskPhase | 'ALL')}
-              options={[{ value: 'ALL', label: t('market.board.filterPhase') }, ...TASK_PHASES.map((p) => ({ value: p, label: t(`market.board.phase.${p}`) }))]}
-              className="w-auto min-w-[12rem]"
-            />
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">
+              <Select
+                aria-label={t('market.board.phase')}
+                value={phase}
+                onChange={(e) => setPhase(e.target.value as TaskPhase | 'ALL')}
+                options={[{ value: 'ALL', label: t('market.board.filterPhase') }, ...TASK_PHASES.map((p) => ({ value: p, label: t(`market.board.phase.${p}`) }))]}
+              />
+            </div>
             {canEdit && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>{t('market.board.add')}</Button>}
           </div>
         </div>

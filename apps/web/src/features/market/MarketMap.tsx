@@ -49,7 +49,21 @@ function Heat({ points }: { points: Array<[number, number, number]> }) {
 function Fit({ bounds, fitKey }: { bounds: L.LatLngBounds | null; fitKey: string }) {
   const map = useMap();
   useEffect(() => {
-    if (bounds?.isValid()) map.fitBounds(bounds, { padding: [24, 24], maxZoom: 12 });
+    if (!bounds?.isValid()) return;
+    // Fit once the container has its real size (the map mounts inside a lazy chunk).
+    let done = false;
+    const fit = () => {
+      if (done) return;
+      const size = map.getSize();
+      if (size.x < 50 || size.y < 50) return;
+      map.invalidateSize();
+      map.fitBounds(bounds, { padding: [16, 16], maxZoom: 12 });
+      done = true;
+    };
+    fit();
+    const obs = new ResizeObserver(fit);
+    obs.observe(map.getContainer());
+    return () => obs.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
   return null;
@@ -210,7 +224,7 @@ export function MarketMap({ s }: { s: MarketSummary }) {
       </div>
       <div className={cn('grid gap-4', sel && wide && 'lg:grid-cols-[minmax(0,1fr)_320px]')}>
         <div className="relative isolate min-w-0 overflow-hidden rounded-2xl border border-ink-100 dark:border-ink-800" style={{ height: phone ? 380 : 520 }}>
-          <MapContainer center={[30.05, 31.3]} zoom={10} scrollWheelZoom={false} className="h-full w-full" attributionControl>
+          <MapContainer center={[30.05, 31.3]} zoom={10} zoomSnap={0.25} scrollWheelZoom={false} className="h-full w-full" attributionControl>
             <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} maxZoom={18} />
             {outline.length > 0 && (
               <Polygon positions={outline} pathOptions={{ color: layer === 'heat' ? GREEN : LIME, weight: 2, dashArray: '8 8', fillColor: LIME, fillOpacity: layer === 'heat' ? 0 : 0.07 }} interactive={false} />
@@ -271,7 +285,7 @@ export function MarketMap({ s }: { s: MarketSummary }) {
                       return nh ? <Polyline positions={[[rec.proposedHub.lat, rec.proposedHub.lng], [nh.lat, nh.lng]]} pathOptions={{ color: '#13161e', weight: 1.5, dashArray: '2 6', opacity: 0.7 }} interactive={false} /> : null;
                     })()}
                     <Marker position={[rec.proposedHub.lat, rec.proposedHub.lng]} icon={proposedIcon(rec.proposedHub.code)} zIndexOffset={400}>
-                      <Tooltip direction="top" offset={[0, -16]} permanent={!phone}>
+                      <Tooltip direction="top" offset={[0, -16]}>
                         <span className="ltr font-semibold">{rec.proposedHub.code}</span> · {locale === 'ar' ? rec.proposedHub.nameAr : rec.proposedHub.nameEn}
                         {rec.proposedHub.nearestHub && <><br />{t('market.map.proposedTip', { code: rec.proposedHub.code, km: dec(rec.proposedHub.nearestHub.km), hub: (locale === 'ar' ? rec.proposedHub.nearestHub.nameAr : null) ?? rec.proposedHub.nearestHub.name })}</>}
                       </Tooltip>
@@ -284,7 +298,7 @@ export function MarketMap({ s }: { s: MarketSummary }) {
             <AutoResize />
           </MapContainer>
           {regionCluster && (
-            <div className="pointer-events-none absolute start-3 top-3 z-[500] rounded-lg bg-turtle-800/90 px-2.5 py-1 text-xs font-semibold text-lime-300 shadow-pop">
+            <div className="pointer-events-none absolute end-3 top-3 z-[500] rounded-lg bg-turtle-800/90 px-2.5 py-1 text-xs font-semibold text-lime-300 shadow-pop">
               {t('market.map.region', { n: num(regionCluster.n) })}
             </div>
           )}

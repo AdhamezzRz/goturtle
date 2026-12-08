@@ -234,7 +234,7 @@ registerDictionary({
 
   // ---------------------------------------------------------------- region + plan
   'market.region.title': { en: 'Inside the region: fix the satellites, keep the core', ar: 'جوّه المنطقة: صلّح الأطراف وحافظ على القلب' },
-  'market.region.lede': { en: '{best} already delivers most of its parcels ({bestPct}%). {worst} fail the most — {worstPct}% delivered. That gap is the opening.', ar: '{best} بتسلّم معظم شحناتها بالفعل ({bestPct}٪). {worst} أكتر حتة بتفشل — {worstPct}٪ بس اتسلّم. الفرق ده هو الفرصة.' },
+  'market.region.lede': { en: '{best} already delivers most of its parcels ({bestPct}%). {worst} deliver only {worstPct}%, and most of their stuck orders sit with an outside courier. That gap is the opening.', ar: '{best} بتسلّم معظم شحناتها بالفعل ({bestPct}٪). {worst} بيتسلّم فيهم {worstPct}٪ بس، ومعظم طلباتهم الواقفة مع شركة شحن برّه. الفرق ده هو الفرصة.' },
   'market.region.col.area': { en: 'Area', ar: 'المنطقة' },
   'market.region.col.phase': { en: 'Phase', ar: 'المرحلة' },
   'market.region.col.in2': { en: 'In 2 days', ar: 'في يومين' },

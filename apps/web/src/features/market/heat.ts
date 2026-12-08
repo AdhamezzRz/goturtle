@@ -66,7 +66,7 @@ export class HeatLayer extends L.Layer {
   constructor(points: HeatPoint[], options: HeatOptions = {}) {
     super();
     this.points = points;
-    this.o = { radiusMeters: 1400, minRadiusPx: 10, maxRadiusPx: 60, minOpacity: 0.06, opacity: 0.85, ...options };
+    this.o = { radiusMeters: 1800, minRadiusPx: 14, maxRadiusPx: 70, minOpacity: 0.06, opacity: 0.85, ...options };
   }
 
   setPoints(points: HeatPoint[]) {

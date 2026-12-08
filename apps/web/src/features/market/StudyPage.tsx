@@ -75,7 +75,7 @@ function Study() {
         }
       />
 
-      <nav aria-label={t('market.title')} className="sticky top-0 z-20 -mx-4 mb-6 border-b border-ink-100 bg-white/90 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:border dark:border-ink-800 dark:bg-ink-950/90">
+      <nav aria-label={t('market.title')} className="sticky top-16 z-20 -mx-4 mb-6 border-b border-ink-100 bg-white/90 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:border dark:border-ink-800 dark:bg-ink-950/90">
         <ul className="flex gap-1 overflow-x-auto scrollbar-none">
           {NAV.map((k) => (
             <li key={k} className="shrink-0">
