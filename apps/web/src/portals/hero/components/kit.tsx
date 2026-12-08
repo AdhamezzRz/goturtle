@@ -8,6 +8,7 @@ import { money } from '@/lib/format';
 import { errorMessage, useI18n } from '@/i18n';
 import { Button } from '@/components/ui';
 import { canvasToFile, uploadPhoto } from '../lib/media';
+import { capturePhoto } from '@/features/expansion/native/camera'; // v1.2: system camera inside the native app
 
 // ---------------------------------------------------------------- text helpers
 
@@ -338,7 +339,7 @@ export function PhotoInput({ purpose, value, onChange, onBusy, label, required }
           )}
           {!busy && (
             <div className="absolute end-2 top-2 flex gap-2">
-              <button type="button" onClick={() => input.current?.click()} aria-label={t('hero.photo.retake')} className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-ink-800 shadow">
+              <button type="button" onClick={() => capturePhoto(() => input.current?.click(), (f) => void pick(f))} aria-label={t('hero.photo.retake')} className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-ink-800 shadow">
                 <Camera className="h-5 w-5" />
               </button>
               <button type="button" onClick={() => { setPreview(null); onChange(null); }} aria-label={t('action.delete')} className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-red-600 shadow">
@@ -355,7 +356,7 @@ export function PhotoInput({ purpose, value, onChange, onBusy, label, required }
       ) : (
         <button
           type="button"
-          onClick={() => input.current?.click()}
+          onClick={() => capturePhoto(() => input.current?.click(), (f) => void pick(f))}
           className="flex h-24 w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-ink-200 text-sm font-semibold text-ink-500 hover:border-turtle-400 hover:text-turtle-700 dark:border-ink-700"
         >
           <ImagePlus className="h-7 w-7" />

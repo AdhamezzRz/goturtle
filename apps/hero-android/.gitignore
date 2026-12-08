@@ -1,0 +1,5 @@
+# Generated on every build (npm run android:prepare): the Android project, icons and the URL config.
+node_modules/
+android/
+assets/
+www/config.js
