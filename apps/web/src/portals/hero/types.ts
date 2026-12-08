@@ -29,6 +29,8 @@ export interface TodayStop {
   deliveryOtpRequired: boolean;
   mapsUrl: string | null;
   brand: { id: string; code: string; name: string };
+  /** Set on the phone: an offline action on this stop is waiting to sync / was refused. */
+  sync?: 'waiting' | 'failed';
 }
 
 export interface TodayRunsheet {
@@ -199,7 +201,13 @@ export interface StopDetail {
   };
 }
 
-export interface DeliverBody {
+/** Offline outbox fields (idempotency key + when it really happened). */
+export interface OfflineFields {
+  clientActionId?: string;
+  occurredAt?: string;
+}
+
+export interface DeliverBody extends OfflineFields {
   collectedCents: number;
   otp?: string;
   podPhotoUrl?: string;
@@ -208,9 +216,11 @@ export interface DeliverBody {
   note?: string;
   lat?: number;
   lng?: number;
+  collectionMethod?: string;
+  collectionReference?: string;
 }
 
-export interface FailBody {
+export interface FailBody extends OfflineFields {
   reason: FailureReason;
   note?: string;
   photoUrl?: string;

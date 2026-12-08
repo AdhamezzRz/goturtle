@@ -5,15 +5,17 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
+import { api, sessionSubject } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { dateOnly, num, phone as fmtPhone } from '@/lib/format';
-import { useTheme } from '@/lib/hooks';
+import { useOnline, useTheme } from '@/lib/hooks';
 import { errorMessage, useI18n } from '@/i18n';
-import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Field, Input, ProgressBar, Skeleton } from '@/components/ui';
+import { Avatar, Badge, Button, ConfirmDialog, ErrorState, Field, Input, Modal, ProgressBar, Skeleton } from '@/components/ui';
 import { Ltr, Money, Panel, SectionTitle, Sheet } from '../components/kit';
 import { clearHeroCache, useDocuments, useHeroMutation, useInvalidateHero, useProfile } from '../lib/queries';
 import { clearLocationQueue } from '../lib/geo';
+import { clearOutboxFor, outboxSummary, syncNow, useOutbox } from '../lib/outbox';
+import { openSyncSheet, tn } from '../components/SyncStatus';
 import { uploadPhoto } from '../lib/media';
 import { useInstall } from '../lib/pwa';
 import type { HeroDocument, Profile } from '../types';
@@ -414,24 +416,72 @@ function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }
   const { t } = useI18n();
   const { signOut } = useAuth();
   const navigate = useNavigate();
+  const online = useOnline();
   const [busy, setBusy] = useState(false);
+  const [understood, setUnderstood] = useState(false);
+  const unsynced = outboxSummary(useOutbox()).total;
+  const leave = async () => {
+    setBusy(true);
+    // Deliberate: the hero saw the warning and ticked the box. Never sent later under another account.
+    if (unsynced) await clearOutboxFor(sessionSubject());
+    clearLocationQueue();
+    clearHeroCache();
+    await signOut();
+    navigate('/login', { replace: true });
+  };
+  const close = () => {
+    setUnderstood(false);
+    onClose();
+  };
+
+  if (!unsynced)
+    return (
+      <ConfirmDialog
+        open={open}
+        onClose={onClose}
+        danger
+        loading={busy}
+        title={t('action.signOut')}
+        description={t('hero.me.signOutHint')}
+        confirmLabel={t('action.signOut')}
+        onConfirm={() => void leave()}
+      />
+    );
+
+  // Actions still on the phone (deliveries, cash): signing out would lose them — sync first.
   return (
-    <ConfirmDialog
+    <Modal
       open={open}
-      onClose={onClose}
-      danger
-      loading={busy}
-      title={t('action.signOut')}
-      description={t('hero.me.signOutHint')}
-      confirmLabel={t('action.signOut')}
-      onConfirm={async () => {
-        setBusy(true);
-        clearLocationQueue();
-        clearHeroCache();
-        await signOut();
-        navigate('/login', { replace: true });
-      }}
-    />
+      onClose={close}
+      size="sm"
+      title={tn(t, 'hero.me.signOutUnsynced', unsynced)}
+      description={t('hero.me.signOutUnsyncedHint')}
+      footer={
+        <>
+          <Button variant="outline" onClick={close}>{t('action.cancel')}</Button>
+          <Button variant="danger" loading={busy} disabled={!understood} onClick={() => void leave()}>{t('action.signOut')}</Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <Button
+          size="lg"
+          block
+          disabled={!online}
+          onClick={() => {
+            syncNow();
+            close();
+            openSyncSheet();
+          }}
+        >
+          {online ? t('hero.sync.syncNow') : t('hero.sync.pill.offlineNone')}
+        </Button>
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-800 dark:bg-red-950 dark:text-red-200">
+          <input type="checkbox" className="h-5 w-5 shrink-0 rounded border-red-300 text-red-600 focus:ring-red-500" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
+          {t('hero.me.signOutAnyway')}
+        </label>
+      </div>
+    </Modal>
   );
 }
 

@@ -12,6 +12,7 @@ import { useI18n } from '@/i18n';
 import { Badge, Button, ErrorState, Skeleton } from '@/components/ui';
 import { Money, Panel, ProgressRing, RefreshButton, SectionTitle, StickyBar } from '../components/kit';
 import { PickupRow, ReturnRow, StopRow } from '../components/rows';
+import { SyncAttentionBanner } from '../components/SyncStatus';
 import { useDashboard, useHeroMutation, useInvalidateHero, useStop, useToday } from '../lib/queries';
 import { dayProgress, nextStop } from '../lib/agenda';
 import { directionsLink, telLink } from '../lib/util';
@@ -50,6 +51,8 @@ export default function TodayPage() {
           }}
         />
       </div>
+
+      <SyncAttentionBanner />
 
       {!hasWork ? (
         <NoTasks dash={dash.data} />

@@ -8,6 +8,7 @@ import { HeroHeader } from './HeroHeader';
 import './i18n';
 import { isNative, routeNativeNotificationTaps, useKeepAwake } from '@/features/expansion/native'; // v1.2 native hero app adapters (also routes GPS natively)
 import { useGeo } from './lib/geo';
+import { useOutboxSync } from './components/SyncStatus';
 
 const p = {
   Today: lazy(() => import('./pages/TodayPage')),
@@ -32,9 +33,11 @@ export default function HeroApp() {
   const navigate = useNavigate();
   useEffect(() => routeNativeNotificationTaps(navigate), [navigate]);
   useKeepAwake(isNative() && geo.tracking && !geo.paused); // native app: screen stays on while the shift is tracked
+  useOutboxSync(); // deliveries / failed attempts saved offline → synced in order
   return (
     <HeroShell
       header={<HeroHeader />}
+      offlineNote={t('hero.offline.banner')}
       tabs={[
         { to: '/hero', end: true, label: t('hero.tab.today'), icon: <ListChecks /> },
         { to: '/hero/map', label: t('hero.tab.map'), icon: <Map /> },

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Navigate, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { hasPermission, type Permission, type UserRole } from '@goturtle/shared';
-import { api, onSessionChange, sessionStore, type UserSession } from './api';
+import { api, onSessionChange, sessionStore, sessionSubject, type UserSession } from './api';
 import { PageLoader } from '@/components/ui';
 
 export type Portal = 'ops' | 'brand' | 'hero';
@@ -38,6 +38,26 @@ interface AuthValue {
 
 const Ctx = createContext<AuthValue | null>(null);
 
+// The last profile of the signed-in user, so the installed hero app opens offline (a
+// cold start in a basement must not bounce to the login page).
+const ME_KEY = 'gt.me';
+function cachedMe(): Me | undefined {
+  try {
+    const me = JSON.parse(localStorage.getItem(ME_KEY) ?? 'null') as Me | null;
+    return me && me.id === sessionSubject() ? me : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function rememberMe(me: Me | null) {
+  try {
+    if (me) localStorage.setItem(ME_KEY, JSON.stringify(me));
+    else localStorage.removeItem(ME_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [hasSession, setHasSession] = useState(() => !!sessionStore.user());
@@ -45,10 +65,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const meQuery = useQuery({
     queryKey: ['me'],
-    queryFn: () => api<Me>('/auth/me'),
+    queryFn: async () => {
+      const me = await api<Me>('/auth/me');
+      rememberMe(me);
+      return me;
+    },
     enabled: hasSession,
     staleTime: 60_000,
     retry: false,
+    // Offline: start from the remembered profile; a failed refetch keeps it.
+    initialData: hasSession ? cachedMe : undefined,
+    initialDataUpdatedAt: 0,
   });
 
   const signIn = useCallback(
@@ -56,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await api<UserSession & { user: Me }>('/auth/login', { method: 'POST', body: { identifier, password }, auth: 'none' });
       sessionStore.setUser({ accessToken: res.accessToken, refreshToken: res.refreshToken, expiresAt: res.expiresAt });
       qc.setQueryData(['me'], res.user);
+      rememberMe(res.user);
       return res.user;
     },
     [qc],
@@ -65,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const s = sessionStore.user();
     if (s) await api('/auth/logout', { method: 'POST', body: { refreshToken: s.refreshToken }, auth: 'none' }).catch(() => undefined);
     sessionStore.setUser(null);
+    rememberMe(null);
     qc.clear();
   }, [qc]);
 

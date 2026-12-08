@@ -14,7 +14,7 @@ export interface HeroTab {
 }
 
 /** Mobile-first shell for the Hero PWA: sticky header + thumb-reachable bottom navigation. */
-export function HeroShell({ header, tabs, children }: { header: ReactNode; tabs: HeroTab[]; children: ReactNode }) {
+export function HeroShell({ header, tabs, children, offlineNote }: { header: ReactNode; tabs: HeroTab[]; children: ReactNode; offlineNote?: ReactNode }) {
   const online = useOnline();
   const { t } = useI18n();
   return (
@@ -22,7 +22,7 @@ export function HeroShell({ header, tabs, children }: { header: ReactNode; tabs:
       <header className="sticky top-0 z-30 relative overflow-hidden bg-gradient-to-br from-turtle-600 via-turtle-700 to-turtle-900 px-4 pb-4 pt-[max(env(safe-area-inset-top),0.75rem)] text-white shadow-md"><ArchMark className="pointer-events-none absolute -end-10 -top-6 h-40 w-40 text-lime-300/[.08]" /><div className="relative">{header}</div></header>
       {!online && (
         <div className="flex items-center justify-center gap-2 bg-amber-100 px-4 py-2 text-xs font-semibold text-amber-900">
-          <WifiOff className="h-4 w-4" /> {t('common.offline')}
+          <WifiOff className="h-4 w-4 shrink-0" /> {offlineNote ?? t('common.offline')}
         </div>
       )}
       <main className="flex-1 px-4 pb-28 pt-4">{children}</main>

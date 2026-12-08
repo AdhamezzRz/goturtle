@@ -1,13 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Camera, Check, ChevronLeft, ChevronRight, Eraser, ImagePlus, LoaderCircle, RefreshCw, Trash2, WifiOff, X } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, CloudUpload, Eraser, ImagePlus, LoaderCircle, RefreshCw, Trash2, WifiOff, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
 import { money } from '@/lib/format';
 import { errorMessage, useI18n } from '@/i18n';
 import { Button } from '@/components/ui';
-import { canvasToFile, uploadPhoto } from '../lib/media';
+import { ApiError } from '@/lib/api';
+import { canvasToFile, downscaleImage, uploadPhoto } from '../lib/media';
 import { capturePhoto } from '@/features/expansion/native/camera'; // v1.2: system camera inside the native app
 
 // ---------------------------------------------------------------- text helpers
@@ -294,12 +295,17 @@ export function Chips<T extends string>({ value, options, onChange, className }:
 
 // ---------------------------------------------------------------- inputs
 
-/** Camera photo → downscale → upload. Shows preview; reports busy state so forms can wait. */
-export function PhotoInput({ purpose, value, onChange, onBusy, label, required }: { purpose: 'pod_photo' | 'attempt_photo' | 'handover_proof' | 'courier_document'; value: string | null; onChange: (url: string | null) => void; onBusy?: (b: boolean) => void; label: string; required?: boolean }) {
+/**
+ * Camera photo → downscale → upload. Shows preview; reports busy state so forms can wait.
+ * With `onFile` (offline-capable forms) a photo that cannot be uploaded now — no signal —
+ * stays on the phone and `onFile` gets it; the outbox uploads it before the action is sent.
+ */
+export function PhotoInput({ purpose, value, onChange, onBusy, onFile, label, required }: { purpose: 'pod_photo' | 'attempt_photo' | 'handover_proof' | 'courier_document'; value: string | null; onChange: (url: string | null) => void; onBusy?: (b: boolean) => void; onFile?: (file: File | null) => void; label: string; required?: boolean }) {
   const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [onPhone, setOnPhone] = useState(false);
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
   }, [preview]);
@@ -307,14 +313,33 @@ export function PhotoInput({ purpose, value, onChange, onBusy, label, required }
   const pick = async (file: File | undefined) => {
     if (!file) return;
     setPreview(URL.createObjectURL(file));
+    setOnPhone(false);
     setBusy(true);
     onBusy?.(true);
+    let small: File = file;
     try {
-      onChange(await uploadPhoto(file, purpose));
+      if (onFile) {
+        small = await downscaleImage(file);
+        onFile(small);
+        if (!navigator.onLine) {
+          onChange(null);
+          setOnPhone(true);
+          return;
+        }
+      }
+      onChange(await uploadPhoto(small, purpose));
+      onFile?.(null);
     } catch (err) {
+      if (onFile && err instanceof ApiError && (err.status === 0 || err.status >= 500)) {
+        // Weak signal: keep it on the phone, it goes with the action.
+        onChange(null);
+        setOnPhone(true);
+        return;
+      }
       toast.error(errorMessage(err));
       setPreview(null);
       onChange(null);
+      onFile?.(null);
     } finally {
       setBusy(false);
       onBusy?.(false);
@@ -342,7 +367,7 @@ export function PhotoInput({ purpose, value, onChange, onBusy, label, required }
               <button type="button" onClick={() => capturePhoto(() => input.current?.click(), (f) => void pick(f))} aria-label={t('hero.photo.retake')} className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-ink-800 shadow">
                 <Camera className="h-5 w-5" />
               </button>
-              <button type="button" onClick={() => { setPreview(null); onChange(null); }} aria-label={t('action.delete')} className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-red-600 shadow">
+              <button type="button" onClick={() => { setPreview(null); setOnPhone(false); onChange(null); onFile?.(null); }} aria-label={t('action.delete')} className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-red-600 shadow">
                 <Trash2 className="h-5 w-5" />
               </button>
             </div>
@@ -350,6 +375,11 @@ export function PhotoInput({ purpose, value, onChange, onBusy, label, required }
           {!busy && value && (
             <span className="absolute bottom-2 start-2 inline-flex items-center gap-1 rounded-full bg-turtle-600 px-2.5 py-1 text-xs font-bold text-white">
               <Check className="h-3.5 w-3.5" /> {t('hero.photo.saved')}
+            </span>
+          )}
+          {!busy && !value && onPhone && (
+            <span className="absolute bottom-2 start-2 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 text-xs font-bold text-ink-950">
+              <CloudUpload className="h-3.5 w-3.5" /> {t('hero.photo.onPhone')}
             </span>
           )}
         </div>
