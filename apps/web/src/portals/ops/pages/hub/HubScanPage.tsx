@@ -8,12 +8,14 @@ import { useAuth } from '@/lib/auth';
 import { cairoToday, dateOnly, money, num, timeOnly } from '@/lib/format';
 import { errorMessage, useI18n } from '@/i18n';
 import { cn } from '@/lib/cn';
-import { Badge, Button, EmptyState, Field, Input, Modal, ProgressBar, Select, StatusBadge } from '@/components/ui';
+import { Badge, Button, EmptyState, Field, Input, ProgressBar, Select, StatusBadge } from '@/components/ui';
 import { Mono, NoAccess, Segmented } from '../../components/opsa/ui';
 import { useLookupOptions } from '../../components/opsa/lookups';
 import type { RunsheetRow } from '../../components/opsa/types';
 import './i18n';
 import { WeighMode } from '@/features/money/ops/WeighMode';
+import { CameraScanner } from '@/components/scan/CameraScanner';
+import { preloadDetector } from '@/components/scan/engine';
 
 type Mode = 'inbound' | 'outbound' | 'return' | 'weigh';
 
@@ -41,8 +43,6 @@ interface FeedItem {
   ret?: ReturnResult;
 }
 
-interface BarcodeDetectorLike { detect: (src: CanvasImageSource) => Promise<Array<{ rawValue: string }>> }
-type BarcodeDetectorCtor = new (opts?: { formats?: string[] }) => BarcodeDetectorLike;
 
 /** Extracts a GT… tracking number from scanner/QR input (QR codes carry the tracking URL). */
 function extractTn(raw: string) {
@@ -85,6 +85,7 @@ export default function HubScanPage() {
 
   const refocus = useCallback(() => setTimeout(() => inputRef.current?.focus(), 30), []);
   useEffect(() => { refocus(); }, [mode, refocus]);
+  useEffect(() => preloadDetector(), []);
 
   // Keep focus on the scan box: USB scanners type into whatever is focused.
   useEffect(() => {
@@ -145,7 +146,6 @@ export default function HubScanPage() {
   }, [feed]);
 
   if (!can('hubs.scan')) return <NoAccess />;
-  const hasDetector = typeof window !== 'undefined' && 'BarcodeDetector' in window;
   const rsOptions = (runsheets.data?.data ?? []).map((r) => ({ value: r.id, label: `${r.code} · ${r.courier.name} · ${t(`ops.opsa.rs.${r.status}`)}` }));
   const selectedRs = runsheets.data?.data.find((r) => r.id === runsheetId);
   const lastOutbound = feed.find((f) => f.outbound && f.mode === 'outbound');
@@ -276,7 +276,16 @@ export default function HubScanPage() {
         </div>
       </div>
 
-      {camera && <CameraScanner supported={hasDetector} onClose={() => { setCamera(false); refocus(); }} onCode={(code) => { setCamera(false); submit(code); }} />}
+      <CameraScanner
+        open={camera}
+        mode="continuous"
+        title={t(`ops.hub.mode.${mode}`)}
+        count={stats.ok}
+        accept={(raw) => { const tn = extractTn(raw); return isValidTrackingNumber(tn) ? tn : null; }}
+        onClose={() => { setCamera(false); refocus(); }}
+        onCode={(code) => submit(code)}
+        feedback={feed[0] ? { code: feed[0].tn, ok: feed[0].ok, message: feedDetail(feed[0], t, locale) ?? '', at: feed[0].at.getTime() } : null}
+      />
     </div>
   );
 }
@@ -362,16 +371,20 @@ function LatestCard({ item }: { item: FeedItem }) {
   return null;
 }
 
-function FeedRow({ item, locale }: { item: FeedItem; locale: string }) {
-  const { t } = useI18n();
-  const icon = !item.ok ? <XCircle className="h-4 w-4 text-red-600" /> : item.inbound?.sort.transferTo ? <ArrowRightLeft className="h-4 w-4 text-sky-600" /> : item.mode === 'outbound' ? <Truck className="h-4 w-4 text-turtle-600" /> : item.mode === 'return' ? <Undo2 className="h-4 w-4 text-violet-600" /> : <Package className="h-4 w-4 text-turtle-600" />;
-  const detail = !item.ok
+function feedDetail(item: FeedItem, t: (k: string, v?: Record<string, string | number>) => string, locale: string) {
+  return !item.ok
     ? item.error
     : item.inbound
       ? `${t(`ops.hub.action.${item.inbound.action}`)} · ${item.inbound.sort.transferTo ? `→ ${item.inbound.sort.transferTo}` : item.inbound.sort.bin}${item.inbound.sort.zone ? ` · ${locale === 'ar' ? item.inbound.sort.zone.nameAr : item.inbound.sort.zone.nameEn}` : ''}`
       : item.outbound
         ? `${t(item.outbound.alreadyLoaded ? 'ops.hub.action.ALREADY_LOADED' : 'ops.hub.action.LOADED')}${item.outbound.routeSequence != null ? ` · ${t('ops.hub.seq', { n: item.outbound.routeSequence })}` : ''}`
         : t('ops.hub.action.RETURNED');
+}
+
+function FeedRow({ item, locale }: { item: FeedItem; locale: string }) {
+  const { t } = useI18n();
+  const icon = !item.ok ? <XCircle className="h-4 w-4 text-red-600" /> : item.inbound?.sort.transferTo ? <ArrowRightLeft className="h-4 w-4 text-sky-600" /> : item.mode === 'outbound' ? <Truck className="h-4 w-4 text-turtle-600" /> : item.mode === 'return' ? <Undo2 className="h-4 w-4 text-violet-600" /> : <Package className="h-4 w-4 text-turtle-600" />;
+  const detail = feedDetail(item, t, locale);
   return (
     <li className={cn('flex items-start gap-3 px-4 py-2.5', !item.ok && 'bg-red-50/60 dark:bg-red-950/30')}>
       <span className="mt-0.5">{icon}</span>
@@ -381,61 +394,5 @@ function FeedRow({ item, locale }: { item: FeedItem; locale: string }) {
       </div>
       <span className="ltr shrink-0 text-[11px] text-ink-400">{timeOnly(item.at)}</span>
     </li>
-  );
-}
-
-function CameraScanner({ supported, onClose, onCode }: { supported: boolean; onClose: () => void; onCode: (code: string) => void }) {
-  const { t } = useI18n();
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [error, setError] = useState<string | null>(supported ? null : t('ops.hub.cameraUnsupported'));
-  useEffect(() => {
-    if (!supported) return;
-    let stream: MediaStream | null = null;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    let stopped = false;
-    const Ctor = (window as unknown as { BarcodeDetector: BarcodeDetectorCtor }).BarcodeDetector;
-    const detector = new Ctor({ formats: ['code_128', 'qr_code', 'code_39', 'ean_13'] });
-    navigator.mediaDevices
-      ?.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-      .then((s) => {
-        if (stopped) {
-          s.getTracks().forEach((tr) => tr.stop());
-          return;
-        }
-        stream = s;
-        if (videoRef.current) {
-          videoRef.current.srcObject = s;
-          void videoRef.current.play();
-        }
-        timer = setInterval(async () => {
-          if (!videoRef.current || videoRef.current.readyState < 2) return;
-          try {
-            const codes = await detector.detect(videoRef.current);
-            const hit = codes.map((c) => extractTn(c.rawValue)).find((c) => isValidTrackingNumber(c));
-            if (hit) onCode(hit);
-          } catch {
-            /* keep trying */
-          }
-        }, 300);
-      })
-      .catch(() => setError(t('ops.hub.cameraDenied')));
-    return () => {
-      stopped = true;
-      if (timer) clearInterval(timer);
-      stream?.getTracks().forEach((tr) => tr.stop());
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supported]);
-  return (
-    <Modal open onClose={onClose} title={t('ops.hub.cameraTitle')} size="md">
-      {error ? (
-        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{error}</p>
-      ) : (
-        <div className="relative overflow-hidden rounded-2xl bg-black">
-          <video ref={videoRef} muted playsInline className="aspect-[4/3] w-full object-cover" />
-          <div className="pointer-events-none absolute inset-x-8 top-1/2 h-0.5 -translate-y-1/2 animate-pulse bg-red-500 shadow-[0_0_12px_2px_rgba(239,68,68,.7)]" />
-        </div>
-      )}
-    </Modal>
   );
 }

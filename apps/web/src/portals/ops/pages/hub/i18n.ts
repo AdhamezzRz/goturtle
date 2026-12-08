@@ -19,7 +19,6 @@ registerDictionary({
   'ops.hub.scan': { en: 'Scan', ar: 'مسح' },
   'ops.hub.camera': { en: 'Camera', ar: 'الكاميرا' },
   'ops.hub.cameraTitle': { en: 'Point the camera at the barcode', ar: 'وجّه الكاميرا نحو الباركود' },
-  'ops.hub.cameraUnsupported': { en: 'Camera scanning is not supported in this browser — use a USB scanner or type the number.', ar: 'المسح بالكاميرا غير مدعوم في هذا المتصفح — استخدم قارئ الباركود أو اكتب الرقم.' },
   'ops.hub.cameraDenied': { en: 'Camera access was denied', ar: 'تم رفض الوصول إلى الكاميرا' },
   'ops.hub.focusLost': { en: 'Click here to resume scanning', ar: 'اضغط هنا لمتابعة المسح' },
   'ops.hub.ready': { en: 'Ready to scan', ar: 'جاهز للمسح' },
