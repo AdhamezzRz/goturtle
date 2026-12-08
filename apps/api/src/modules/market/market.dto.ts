@@ -12,7 +12,7 @@ export class ListStudiesQuery extends PageQuery {}
 export class CreateStudyDto {
   @ApiPropertyOptional({ example: 'Store X — Aug–Dec 2026' }) @IsOptional() @IsString() @MaxLength(160) name?: string;
   @ApiPropertyOptional({ default: 200, description: 'A day with at least this many orders is a campaign day' })
-  @IsOptional() @Type(() => Number) @IsInt() @Min(5) @Max(100_000) campaignDayMin?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2) @Max(100_000) campaignDayMin?: number;
   @ApiPropertyOptional({ default: 25, description: 'Drops one hero makes a day, for sizing' })
   @IsOptional() @Type(() => Number) @IsInt() @Min(5) @Max(200) dropsPerHero?: number;
 }
