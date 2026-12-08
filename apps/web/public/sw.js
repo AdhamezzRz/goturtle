@@ -1,6 +1,8 @@
-/* GoTurtle service worker: app-shell caching so the hero app opens instantly and survives weak 4G. */
-const CACHE = 'goturtle-shell-v2';
-const SHELL = ['/', '/hero', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/identity/wordmark-ink.svg'];
+/* GoTurtle service worker: app-shell caching so the hero and brand apps open instantly and survive weak 4G. */
+const CACHE = 'goturtle-shell-v3';
+const SHELL = ['/', '/hero', '/brand', '/manifest.webmanifest', '/manifest-brand.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png', '/identity/wordmark-ink.svg'];
+// Each installed app falls back to its own shell page when a navigation fails offline.
+const shellFor = (pathname) => (pathname === '/brand' || pathname.startsWith('/brand/') ? '/brand' : pathname === '/hero' || pathname.startsWith('/hero/') ? '/hero' : '/');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -27,8 +29,35 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (req.mode === 'navigate') {
-    // Pages: network-first, fall back to the cached shell when offline.
-    event.respondWith(fetch(req).catch(() => caches.match('/').then((r) => r || caches.match('/hero'))));
+    // Pages: network-first (refreshing the portal's cached shell), fall back to that shell when offline.
+    const shell = shellFor(url.pathname);
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(shell, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(shell).then((r) => r || caches.match('/'))),
+    );
+    return;
+  }
+  if (url.pathname.endsWith('.webmanifest') || url.pathname.startsWith('/identity/') || /\.(png|svg|ico)$/.test(url.pathname)) {
+    // Icons and manifests: stale-while-revalidate.
+    event.respondWith(
+      caches.match(req).then((hit) => {
+        const net = fetch(req).then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        }).catch(() => hit);
+        return hit || net;
+      }),
+    );
   }
 });
 

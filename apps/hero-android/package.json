@@ -1,0 +1,32 @@
+{
+  "name": "@goturtle/hero-android",
+  "version": "1.2.0",
+  "private": true,
+  "description": "GoTurtle Hero native Android app (Capacitor shell around the live /hero portal). Not an npm workspace: it is built on its own (see .github/workflows/hero-android.yml) and never installed with the production server.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "assets:source": "node scripts/make-assets.mjs",
+    "assets": "npm run assets:source && capacitor-assets generate --android --iconBackgroundColor \"#00804C\" --iconBackgroundColorDark \"#0F1A14\" --splashBackgroundColor \"#00804C\" --splashBackgroundColorDark \"#0F1A14\"",
+    "android:add": "node -e \"process.exit(require('fs').existsSync('android') ? 0 : 1)\" || cap add android",
+    "android:prepare": "npm run android:add && npm run assets && node scripts/patch-android.mjs && cap sync android",
+    "build:debug": "npm run android:prepare && cd android && ./gradlew assembleDebug --no-daemon",
+    "open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "8.0.1",
+    "@capacitor-mlkit/barcode-scanning": "8.2.2",
+    "@capacitor/android": "8.6.2",
+    "@capacitor/camera": "8.2.6",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/geolocation": "8.2.5",
+    "@capacitor/push-notifications": "8.1.3",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capacitor/status-bar": "8.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "8.6.2",
+    "sharp": "0.34.5",
+    "typescript": "5.9.3"
+  }
+}

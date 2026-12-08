@@ -1,0 +1,77 @@
+name: Hero Android (debug APK)
+
+# Builds the Capacitor hero app in apps/hero-android and uploads a debug APK artifact.
+# The app loads the live hero portal: set the repository variable HERO_APP_URL
+# (e.g. https://app.example.com/hero) or pass hero_url when running it by hand.
+# Optional secret GOOGLE_SERVICES_JSON (Firebase config) enables native push in the build.
+
+on:
+  workflow_dispatch:
+    inputs:
+      hero_url:
+        description: 'Hero portal URL the app opens (defaults to the HERO_APP_URL variable)'
+        required: false
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'apps/hero-android/**'
+      - 'apps/web/src/features/expansion/native/**'
+      - '.github/workflows/hero-android.yml'
+  pull_request:
+    paths:
+      - 'apps/hero-android/**'
+      - '.github/workflows/hero-android.yml'
+
+concurrency:
+  group: hero-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HERO_APP_URL: ${{ inputs.hero_url || vars.HERO_APP_URL || 'https://goturtle.example.com/hero' }}
+      HERO_VERSION_CODE: ${{ github.run_number }}
+    defaults:
+      run:
+        working-directory: apps/hero-android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/hero-android/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Install Capacitor (standalone, not part of the server install)
+        run: npm ci
+
+      - name: Generate Android project, icons and splash; apply GoTurtle settings
+        run: npm run android:prepare
+
+      - name: Firebase config (optional)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json; echo "native push enabled"; else echo "no Firebase config: native push stays off"; fi
+
+      - name: Build debug APK
+        working-directory: apps/hero-android/android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goturtle-hero-debug-${{ github.run_number }}
+          path: apps/hero-android/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

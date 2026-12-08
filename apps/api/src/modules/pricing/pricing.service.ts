@@ -1,8 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { asc, count, eq, inArray } from 'drizzle-orm';
-import { PricingError, quote, type FeesPayer, type Quote, type QuoteInput, type RateCard } from '@goturtle/shared';
+import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { PricingError, quote, type FeesPayer, type PricingTier, type Quote, type QuoteInput, type RateCard, type ServiceLevel } from '@goturtle/shared';
 import type { Db, DbOrTx } from '../../db/client';
-import { brands, pricingPlans, pricingRules } from '../../db/schema';
+import { brandLocations, brands, pricingPlans, pricingRules } from '../../db/schema';
 import { InjectDb } from '../../core/database.module';
 import { AuditService } from '../../core/audit.service';
 import { DomainError, notFound } from '../../common/errors';
@@ -33,6 +33,14 @@ export interface QuoteExtrasContext {
   orderId?: string | null;
 }
 export type QuoteExtrasProvider = (ctx: QuoteExtrasContext, db: DbOrTx) => Promise<Partial<QuoteInput>>;
+// v1.2 expansion: intercity lanes. The linehaul module registers a resolver that can replace the
+// delivery zone's tier and SLA when the pickup and the delivery are in different cities.
+export interface LaneOverride {
+  tier: PricingTier;
+  slaHours: number;
+  lane: { originCode: string; destCode: string };
+}
+export type LaneResolver = (ctx: { originZoneId: string | null; zone: ZoneInfo; serviceLevel: ServiceLevel }) => Promise<LaneOverride | null>;
 
 /**
  * Rate cards (pricing plans + per tier/service rules) and quoting. Fees are
@@ -52,6 +60,16 @@ export class PricingService {
   invalidate() {
     this.cards.clear();
     this.defaultPlan = null;
+  }
+
+  // v1.2 expansion
+  private laneResolver: LaneResolver | null = null;
+  registerLaneResolver(fn: LaneResolver) {
+    this.laneResolver = fn;
+  }
+  /** Lane override for an order from `originZoneId` to `zone` (null = price by the delivery zone as usual). */
+  async resolveLane(ctx: { originZoneId: string | null; zone: ZoneInfo; serviceLevel: ServiceLevel }): Promise<LaneOverride | null> {
+    return this.laneResolver ? this.laneResolver(ctx) : null;
   }
 
   // ------------------------------------------------------------- rate cards
@@ -137,8 +155,20 @@ export class PricingService {
     }
     if (!zone!.isActive) throw new DomainError('ZONE_INACTIVE', `Zone ${zone!.code} is not serviceable at the moment`, HttpStatus.UNPROCESSABLE_ENTITY);
 
+    // v1.2 expansion: intercity lane (origin = the brand's default pickup location)
+    let lane: LaneOverride | null = null;
+    if (brandId && this.laneResolver) {
+      const [origin] = await this.db
+        .select({ zoneId: brandLocations.zoneId })
+        .from(brandLocations)
+        .where(and(eq(brandLocations.brandId, brandId), eq(brandLocations.isActive, true)))
+        .orderBy(desc(brandLocations.isDefault), asc(brandLocations.createdAt))
+        .limit(1);
+      lane = await this.resolveLane({ originZoneId: origin?.zoneId ?? null, zone: zone!, serviceLevel: dto.serviceLevel ?? 'STANDARD' });
+    }
+
     const input: QuoteInput = {
-      tier: zone!.tier,
+      tier: lane?.tier ?? zone!.tier,
       serviceLevel: dto.serviceLevel ?? 'STANDARD',
       type: dto.type ?? 'DELIVERY',
       weightGrams: dto.weightGrams ?? 1000,
@@ -154,6 +184,7 @@ export class PricingService {
       plan: rate.plan,
       input,
       quote: this.computeQuote(rate.card, input),
+      lane: lane ? { ...lane.lane, promiseHours: lane.slaHours } : null, // v1.2 expansion
     };
   }
 

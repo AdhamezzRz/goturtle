@@ -1,11 +1,13 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { CalendarClock, ListChecks, Map, User, Wallet } from 'lucide-react';
 import { HeroShell } from '@/components/layout/HeroShell';
 import { PageLoader } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { HeroHeader } from './HeroHeader';
 import './i18n';
+import { isNative, routeNativeNotificationTaps, useKeepAwake } from '@/features/expansion/native'; // v1.2 native hero app adapters (also routes GPS natively)
+import { useGeo } from './lib/geo';
 
 const p = {
   Today: lazy(() => import('./pages/TodayPage')),
@@ -26,6 +28,10 @@ const p = {
 
 export default function HeroApp() {
   const { t } = useI18n();
+  const geo = useGeo();
+  const navigate = useNavigate();
+  useEffect(() => routeNativeNotificationTaps(navigate), [navigate]);
+  useKeepAwake(isNative() && geo.tracking && !geo.paused); // native app: screen stays on while the shift is tracked
   return (
     <HeroShell
       header={<HeroHeader />}

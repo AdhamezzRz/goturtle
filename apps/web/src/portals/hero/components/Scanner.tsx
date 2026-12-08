@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { isValidTrackingNumber, normalizeTrackingNumber } from '@goturtle/shared';
 import { useI18n } from '@/i18n';
-import { CameraScanner, type ScanFeedback } from '@/components/scan/CameraScanner';
+import type { ScanFeedback } from '@/components/scan/CameraScanner';
+import { HeroScanner } from '@/features/expansion/native/HeroScanner'; // v1.2: ML Kit inside the native app, shared web scanner elsewhere
 import { preloadDetector } from '@/components/scan/engine';
 
 export type { ScanFeedback };
@@ -28,5 +29,5 @@ export function extractTrackingNumber(raw: string): string | null {
 export function Scanner({ open, onClose, onCode, feedback, count }: { open: boolean; onClose: () => void; onCode: (trackingNumber: string) => void; feedback: ScanFeedback; count: number }) {
   const { t } = useI18n();
   useEffect(() => preloadDetector(), []);
-  return <CameraScanner open={open} onClose={onClose} onCode={onCode} accept={extractTrackingNumber} mode="continuous" feedback={feedback} count={count} title={t('hero.scan.title')} />;
+  return <HeroScanner open={open} onClose={onClose} onCode={onCode} accept={extractTrackingNumber} mode="continuous" feedback={feedback} count={count} title={t('hero.scan.title')} />;
 }

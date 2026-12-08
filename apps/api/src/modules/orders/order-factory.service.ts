@@ -117,8 +117,10 @@ export class OrderFactoryService {
     const feesPaidBy: FeesPayer = input.feesPaidBy ?? brand.defaultFeesPaidBy;
     const weightGrams = input.package?.weightGrams ?? 1000;
     const rate = await this.pricing.rateCardForBrand(brand.id, db);
+    // v1.2 expansion: pickup and delivery in different cities → the intercity lane sets the tier and the promise
+    const lane = await this.pricing.resolveLane({ originZoneId: location.zoneId, zone, serviceLevel });
     const quoteInput: QuoteInput = {
-      tier: zone.tier,
+      tier: lane?.tier ?? zone.tier,
       serviceLevel,
       type,
       weightGrams,
@@ -140,7 +142,7 @@ export class OrderFactoryService {
       rate,
       quoteInput,
       quote,
-      promisedBy: promiseFor(serviceLevel, zone.slaHours, input.scheduledDate),
+      promisedBy: promiseFor(serviceLevel, lane?.slaHours ?? zone.slaHours, input.scheduledDate),
     };
   }
 

@@ -270,6 +270,23 @@ export interface EtaItemCode {
   unitType: string;
 }
 
+// v1.2 expansion
+/** Fulfilment fees (before VAT, charged to the brand wallet) and the intercity transfer rule. */
+export interface ExpansionSettings {
+  /** Storage fee per unit per day (piasters). */
+  storagePerUnitDayCents: number;
+  /** Pick & pack fee per fulfilment order (piasters). */
+  pickPackPerOrderCents: number;
+  /** Pick & pack fee per unit in the order (piasters). */
+  pickPackPerItemCents: number;
+  /** Inbound handling fee per unit counted in (piasters). */
+  inboundPerUnitCents: number;
+  /** Orders whose pickup and delivery are in different cities must ride a transfer manifest before last-mile dispatch. */
+  enforceIntercityTransfer: boolean;
+  /** Push a notification to brand owners when a product drops to its low-stock threshold. */
+  lowStockPush: boolean;
+}
+
 export interface SettingsMap {
   customer: CustomerSettings; // v1.2 customer
   company: CompanySettings;
@@ -282,6 +299,7 @@ export interface SettingsMap {
   security: SecuritySettings; // v1.2 security
   growth: GrowthSettings; // v1.2 growth
   money2: Money2Settings; // v1.2 money
+  expansion: ExpansionSettings; // v1.2 expansion
 }
 export type SettingKey = keyof SettingsMap;
 
@@ -636,6 +654,26 @@ export const SETTINGS: { [K in SettingKey]: SettingDefinition<SettingsMap[K]> } 
       etaItemCodes: { type: 'list', max: 20, item: checkEtaItemCode },
       paymobMode: { type: 'enum', values: ['test', 'live'] },
       paymobReconEnabled: { type: 'boolean' },
+    },
+  },
+  // v1.2 expansion
+  expansion: {
+    description: 'Fulfilment fees (storage, pick & pack, inbound handling) and the intercity transfer rule',
+    defaults: {
+      storagePerUnitDayCents: 25,
+      pickPackPerOrderCents: 1000,
+      pickPackPerItemCents: 200,
+      inboundPerUnitCents: 100,
+      enforceIntercityTransfer: true,
+      lowStockPush: true,
+    },
+    fields: {
+      storagePerUnitDayCents: { type: 'int', min: 0, max: 100_000 },
+      pickPackPerOrderCents: { type: 'int', min: 0, max: 1_000_000 },
+      pickPackPerItemCents: { type: 'int', min: 0, max: 1_000_000 },
+      inboundPerUnitCents: { type: 'int', min: 0, max: 1_000_000 },
+      enforceIntercityTransfer: { type: 'boolean' },
+      lowStockPush: { type: 'boolean' },
     },
   },
 };

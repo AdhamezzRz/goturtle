@@ -3,10 +3,10 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import {
   Banknote, BarChart3, Bike, Boxes, Building2, CalendarClock, Cog, FileClock, Headphones, LayoutDashboard, Map, Network,
   PackageSearch, Plug, Radar, ReceiptText, ScanLine, Server, Tags, Truck, Users, UserSquare2, Wallet,
-  ShieldCheck, FileWarning, Handshake, TrendingUp, HandCoins, QrCode,
   Undo2, MessageSquareText, Bot, // v1.2 customer
   Store, // v1.2 market
   Gift, Inbox, UserPlus, // v1.2 growth
+  ShieldCheck, FileWarning, Handshake, TrendingUp, HandCoins, QrCode, Warehouse, ArrowLeftRight,
 } from 'lucide-react';
 import { ArrowDownToLine, Clock, CreditCard, Flame, FileText } from 'lucide-react'; // v1.2 money
 import '@/features/money2/i18n'; // v1.2 money (nav labels)
@@ -14,6 +14,7 @@ import { AppShell, type NavGroup } from '@/components/layout/AppShell';
 import { PageLoader } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import './i18n';
+import '@/features/expansion/i18n'; // v1.2 expansion
 
 const p = {
   Dashboard: lazy(() => import('./pages/dashboard/DashboardPage')),
@@ -71,6 +72,10 @@ const p = {
   GrowthApplications: lazy(() => import('@/features/growth/ops/ApplicationsPage')),
   GrowthRecruitment: lazy(() => import('@/features/growth/ops/RecruitmentPage')),
   GrowthReferrals: lazy(() => import('@/features/growth/ops/ReferralsPage')),
+  // v1.2 expansion — warehouse floor and hub-to-hub transfers
+  Warehouse: lazy(() => import('@/features/expansion/ops/WarehousePage')),
+  Transfers: lazy(() => import('@/features/expansion/ops/TransfersPage')),
+  Manifest: lazy(() => import('@/features/expansion/ops/ManifestPage')),
 };
 
 export default function OpsApp() {
@@ -91,6 +96,8 @@ export default function OpsApp() {
         { to: '/ops/pickups', label: t('ops.nav.pickups'), icon: <Boxes />, permission: 'pickups.read' },
         { to: '/ops/dispatch', label: t('ops.nav.dispatch'), icon: <Truck />, permission: 'runsheets.read' },
         { to: '/ops/hub', label: t('ops.nav.hub'), icon: <ScanLine />, permission: 'hubs.scan' },
+        { to: '/ops/transfers', label: t('exp.nav.transfers'), icon: <ArrowLeftRight />, permission: 'orders.read' },
+        { to: '/ops/warehouse', label: t('exp.nav.warehouse'), icon: <Warehouse />, permission: 'orders.read' },
         { to: '/ops/customers', label: t('ops.nav.customers'), icon: <UserSquare2 />, permission: 'orders.read' },
         { to: '/ops/tickets', label: t('ops.nav.tickets'), icon: <Headphones />, permission: 'tickets.read' },
         { to: '/ops/integrity', label: t('ops.nav.integrity'), icon: <ShieldCheck />, permission: 'orders.read' },
@@ -208,6 +215,9 @@ export default function OpsApp() {
           <Route path="bot" element={<p.Bot />} />
           <Route path="market" element={<p.Market />} /> {/* v1.2 market */}
           <Route path="market/:id" element={<p.MarketStudy />} /> {/* v1.2 market */}
+          <Route path="warehouse" element={<p.Warehouse />} />
+          <Route path="transfers" element={<p.Transfers />} />
+          <Route path="transfers/:id" element={<p.Manifest />} />
           <Route path="*" element={<Navigate to="/ops" replace />} />
         </Routes>
       </Suspense>
