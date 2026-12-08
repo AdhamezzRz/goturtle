@@ -9,7 +9,7 @@ export default function StopMiniMap({ lat, lng, kind = 'order' }: { lat: number;
   // isolate: Leaflet panes use z-index 400+, keep them under the sticky bar and tab bar.
   return (
     <div className="relative isolate z-0">
-      <LiveMap points={points} height={170} className="rounded-2xl" />
+      <LiveMap points={points} height={170} className="hero-map rounded-2xl" />
     </div>
   );
 }

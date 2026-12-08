@@ -6,8 +6,9 @@ import { PageLoader } from '@/components/ui';
 import { useI18n } from '@/i18n';
 import { HeroHeader } from './HeroHeader';
 import './i18n';
-import { isNative, routeNativeNotificationTaps, useKeepAwake } from '@/features/expansion/native'; // v1.2 native hero app adapters (also routes GPS natively)
+import { isNative, routeNativeNotificationTaps } from '@/features/expansion/native'; // v1.2 native hero app adapters (also routes GPS natively)
 import { useGeo } from './lib/geo';
+import { useHeroDisplay, useRouteWakeLock } from './lib/display';
 
 const p = {
   Today: lazy(() => import('./pages/TodayPage')),
@@ -31,7 +32,8 @@ export default function HeroApp() {
   const geo = useGeo();
   const navigate = useNavigate();
   useEffect(() => routeNativeNotificationTaps(navigate), [navigate]);
-  useKeepAwake(isNative() && geo.tracking && !geo.paused); // native app: screen stays on while the shift is tracked
+  useRouteWakeLock(isNative() && geo.tracking && !geo.paused); // screen stays on along the route (Me → Settings)
+  useHeroDisplay(); // text size + outdoor contrast
   return (
     <HeroShell
       header={<HeroHeader />}

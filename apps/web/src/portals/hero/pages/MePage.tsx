@@ -20,6 +20,7 @@ import type { HeroDocument, Profile } from '../types';
 import { PushToggle } from '@/features/intake/push/PushToggle';
 import { AccountSecurity } from '@/features/security/account/AccountSecurity'; // v1.2 security
 import { HeroGrowthLinks } from '@/features/growth/hero/HeroGrowthLinks'; // v1.2 growth
+import { RouteSettings } from '../components/RouteSettings';
 
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/;
 
@@ -93,6 +94,9 @@ export default function MePage() {
       <RatesCard p={p} />
 
       <Documents p={p} />
+
+      <SectionTitle>{t('hero.prefs.title')}</SectionTitle>
+      <RouteSettings />
 
       <SectionTitle>{t('hero.me.settings')}</SectionTitle>
       <PushToggle className="mb-3" />
@@ -248,7 +252,7 @@ function DocUpload({ type, onDone }: { type: string; onDone: () => void }) {
           }
         }}
       />
-      <Button size="sm" variant="outline" className="h-10 shrink-0" loading={busy} icon={<Upload className="h-4 w-4" />} onClick={() => input.current?.click()}>
+      <Button size="sm" variant="outline" className="!h-11 shrink-0" loading={busy} icon={<Upload className="h-4 w-4" />} onClick={() => input.current?.click()}>
         {t('action.upload')}
       </Button>
     </>
@@ -291,11 +295,11 @@ function Settings({ onPassword, onSignOut }: { onPassword: () => void; onSignOut
             <p className="text-xs text-ink-500">{t('hero.install.hint')}</p>
           </div>
           {install.canPrompt ? (
-            <Button size="sm" className="h-11 shrink-0" icon={<Download className="h-4 w-4" />} onClick={async () => (await install.prompt()) && toast.success(t('hero.install.done'))}>
+            <Button size="sm" className="!h-11 shrink-0" icon={<Download className="h-4 w-4" />} onClick={async () => (await install.prompt()) && toast.success(t('hero.install.done'))}>
               {t('hero.install.cta')}
             </Button>
           ) : (
-            <Button size="sm" variant="outline" className="h-11 shrink-0" onClick={() => setIosHelp(true)}>
+            <Button size="sm" variant="outline" className="!h-11 shrink-0" onClick={() => setIosHelp(true)}>
               {t('hero.install.how')}
             </Button>
           )}
@@ -353,7 +357,7 @@ function Segment({ icon, label, value, onChange, options }: { icon: React.ReactN
             role="radio"
             aria-checked={value === o.value}
             onClick={() => onChange(o.value)}
-            className={cn('h-10 rounded-lg px-3 text-sm font-semibold', value === o.value ? 'bg-white text-ink-900 shadow dark:bg-ink-600 dark:text-white' : 'text-ink-500')}
+            className={cn('h-11 min-w-[44px] rounded-lg px-3 text-sm font-semibold', value === o.value ? 'bg-white text-ink-900 shadow dark:bg-ink-600 dark:text-white' : 'text-ink-500')}
           >
             {o.label}
           </button>

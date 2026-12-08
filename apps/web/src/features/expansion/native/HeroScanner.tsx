@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
+import { haptic } from '@/lib/feedback';
 import { CameraScanner, type ScanFeedback } from '@/components/scan/CameraScanner';
 import { nativeBarcodeAvailable, scanNative } from './barcode';
 
@@ -31,10 +32,10 @@ function NativeLoop({ open, onClose, onCode, accept, mode = 'single', feedback }
         if (raw === null) return latest.current.onClose();
         const code = latest.current.accept ? latest.current.accept(raw) : raw;
         if (!code) {
-          navigator.vibrate?.([60, 40, 60]);
+          haptic('warning');
           continue;
         }
-        navigator.vibrate?.(40);
+        haptic(40);
         latest.current.onCode(code);
         if (latest.current.mode !== 'continuous') return latest.current.onClose();
       }

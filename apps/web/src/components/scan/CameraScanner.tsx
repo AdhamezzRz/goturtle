@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Camera, Check, Flashlight, ImageUp, Keyboard, RefreshCw, SwitchCamera, Volume2, VolumeX, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { registerDictionary, useI18n } from '@/i18n';
+import { haptic } from '@/lib/feedback';
 import { ArchLoader } from '@/components/brand';
 import { cameraSupport, detectInFile, getDetector, platform, type Detector } from './engine';
 
@@ -96,7 +97,7 @@ export function CameraScanner({ open, onClose, onCode, accept, mode = 'single', 
   const beep = useCallback(
     (ok: boolean) => {
       try {
-        navigator.vibrate?.(ok ? 60 : [90, 60, 90]);
+        haptic(ok ? 60 : 'warning');
       } catch {
         /* no haptics */
       }

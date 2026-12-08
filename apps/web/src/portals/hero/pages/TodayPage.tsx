@@ -1,20 +1,22 @@
 import { useState } from 'react';
 import { ArchTile } from '@/components/brand';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Clock, KeyRound, MapPin, Navigation, Phone, Play, Route, Sparkles, Store, Zap } from 'lucide-react';
+import { ArrowUpRight, Clock, HandCoins, KeyRound, MapPin, Navigation, Phone, Play, Route, Sparkles, Store, Zap } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { ago, num, timeOnly } from '@/lib/format';
+import { ago, money, num, timeOnly } from '@/lib/format';
 import { useOnline } from '@/lib/hooks';
 import { useI18n } from '@/i18n';
-import { Badge, Button, ErrorState, Skeleton } from '@/components/ui';
+import { Button, ErrorState, ProgressBar, Skeleton } from '@/components/ui';
 import { Money, Panel, ProgressRing, RefreshButton, SectionTitle, StickyBar } from '../components/kit';
 import { PickupRow, ReturnRow, StopRow } from '../components/rows';
 import { useDashboard, useHeroMutation, useInvalidateHero, useStop, useToday } from '../lib/queries';
-import { dayProgress, nextStop } from '../lib/agenda';
-import { directionsLink, telLink } from '../lib/util';
+import { dayProgress, nextStop, routeStops } from '../lib/agenda';
+import { telLink } from '../lib/util';
+import { navTarget } from '../lib/navigation';
+import { NavigateButton } from '../components/NavigateButton';
 import type { Dashboard, Today, TodayRunsheet } from '../types';
 
 export default function TodayPage() {
@@ -72,7 +74,7 @@ export default function TodayPage() {
               <SectionTitle
                 count={rs.stops.length}
                 action={
-                  <Link to="/hero/map" className="flex h-9 items-center gap-1 rounded-full px-3 text-xs font-bold text-turtle-700 hover:bg-turtle-50 dark:text-turtle-400 dark:hover:bg-turtle-950">
+                  <Link to="/hero/map" className="-my-1 flex h-11 min-w-[44px] items-center gap-1.5 rounded-full px-3.5 text-sm font-bold text-turtle-700 hover:bg-turtle-50 dark:text-turtle-400 dark:hover:bg-turtle-950">
                     <Route className="h-4 w-4" /> {t('hero.today.viewMap')}
                   </Link>
                 }
@@ -117,6 +119,12 @@ export default function TodayPage() {
                 <Store className="h-5 w-5" /> {t('hero.today.goPickup')}
               </Link>
             </StickyBar>
+          ) : data.courier.cashOnHandCents > 0 ? (
+            <StickyBar>
+              <Link to="/hero/wallet" className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-sand-400 text-lg font-bold text-ink-950 shadow-pop active:bg-sand-300">
+                <HandCoins className="h-5 w-5" /> {t('hero.today.handCash')} · <Money cents={data.courier.cashOnHandCents} />
+              </Link>
+            </StickyBar>
           ) : null}
         </>
       )}
@@ -128,33 +136,48 @@ function SummaryCard({ data }: { data: Today }) {
   const { t } = useI18n();
   const { done, total } = dayProgress(data);
   const s = data.summary;
+  const expected = s.collectedTodayCents + s.codToCollectCents;
+  const left = routeStops(data).filter((x) => x.isOpen).length;
   return (
-    <Panel className="flex items-center gap-4">
-      <ProgressRing value={total ? done / total : 0} size={104} stroke={11}>
-        <div>
-          <p className="font-display text-2xl font-extrabold leading-none text-ink-900 dark:text-white">
-            <span className="ltr tabular">{done}/{total}</span>
-          </p>
-          <p className="mt-1 text-[11px] font-semibold text-ink-500">{t('hero.today.done')}</p>
-        </div>
-      </ProgressRing>
-      <div className="min-w-0 flex-1 space-y-2">
-        <div>
-          <p className="text-xs font-semibold text-ink-500">{t('hero.today.codToCollect')}</p>
-          <Money cents={s.codToCollectCents} className="font-display text-2xl font-extrabold text-sand-700 dark:text-sand-300" />
-        </div>
-        <div className="flex items-center justify-between gap-2 border-t border-ink-100 pt-2 dark:border-ink-800">
+    <Panel>
+      <div className="flex items-center gap-4">
+        <ProgressRing value={total ? done / total : 0} size={96} stroke={10}>
           <div>
-            <p className="text-[11px] font-semibold text-ink-500">{t('hero.today.collected')}</p>
-            <Money cents={s.collectedTodayCents} className="text-sm font-bold text-ink-900 dark:text-ink-100" />
+            <p className="font-display text-2xl font-extrabold leading-none text-ink-900 dark:text-white">
+              <span className="ltr tabular">{done}/{total}</span>
+            </p>
+            <p className="mt-1 text-[11px] font-semibold text-ink-500">{t('hero.today.done')}</p>
           </div>
-          <div className="flex gap-1.5">
-            <Badge tone="success">✓ {num(s.deliveredToday)}</Badge>
-            {s.failed > 0 && <Badge tone="danger">✕ {num(s.failed)}</Badge>}
-          </div>
+        </ProgressRing>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-ink-500">{t('hero.glance.cash')}</p>
+          <p className="flex flex-wrap items-baseline gap-x-1.5">
+            <Money cents={s.collectedTodayCents} className="font-display text-2xl font-extrabold text-sand-700 dark:text-sand-300" />
+            {expected > 0 && <span className="text-sm font-semibold text-ink-500">{t('hero.glance.of', { amount: money(expected) })}</span>}
+          </p>
+          {expected > 0 && <ProgressBar value={s.collectedTodayCents / expected} tone="sand" className="mt-2" />}
+          {s.codToCollectCents > 0 && (
+            <p className="mt-1.5 text-xs text-ink-500">
+              {t('hero.today.codToCollect')}: <Money cents={s.codToCollectCents} className="font-bold text-ink-800 dark:text-ink-100" />
+            </p>
+          )}
         </div>
       </div>
+      <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-ink-100 pt-3 text-center dark:border-ink-800">
+        <GlanceStat label={t('hero.glance.delivered')} value={num(s.deliveredToday)} tone="text-turtle-700 dark:text-turtle-300" />
+        <GlanceStat label={t('hero.glance.failed')} value={num(s.failed)} tone={s.failed > 0 ? 'text-red-600 dark:text-red-400' : 'text-ink-900 dark:text-white'} />
+        <GlanceStat label={t('hero.glance.left')} value={num(left)} tone="text-ink-900 dark:text-white" />
+      </dl>
     </Panel>
+  );
+}
+
+function GlanceStat({ label, value, tone }: { label: string; value: string; tone: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="truncate text-[11px] font-semibold text-ink-500">{label}</dt>
+      <dd className={cn('font-display text-xl font-extrabold leading-tight', tone)}>{value}</dd>
+    </div>
   );
 }
 
@@ -163,7 +186,7 @@ function NextStopCard({ orderId, seq }: { orderId: string; seq: number | null })
   const stop = useStop(orderId);
   const s = stop.data;
   if (!s) return <Skeleton className="mt-4 h-56 rounded-3xl" />;
-  const nav = s.mapsUrl ?? s.approximateMapsUrl ?? directionsLink(s.address.lat, s.address.lng, s.address.line);
+  const navTo = navTarget(s.address.lat, s.address.lng, s.address.line, s.mapsUrl, s.approximateMapsUrl);
   return (
     <div className="mt-4 overflow-hidden relative rounded-3xl bg-gradient-to-br from-ink-900 to-ink-950 text-white shadow-pop ring-1 ring-lime-300/25">
       <Link to={`/hero/stops/${s.id}`} className="block p-4 pb-3">
@@ -198,9 +221,9 @@ function NextStopCard({ orderId, seq }: { orderId: string; seq: number | null })
         <a href={telLink(s.recipient.phone)} className="flex h-14 items-center justify-center gap-2 bg-white/[.06] font-bold active:bg-white/10">
           <Phone className="h-5 w-5" /> {t('action.call')}
         </a>
-        <a href={nav} target="_blank" rel="noopener noreferrer" className={cn('flex h-14 items-center justify-center gap-2 bg-turtle-600 font-bold active:bg-turtle-700', !nav && 'pointer-events-none opacity-50')}>
+        <NavigateButton target={navTo} className="flex h-14 items-center justify-center gap-2 bg-turtle-600 font-bold active:bg-turtle-700">
           <Navigation className="h-5 w-5" /> {t('action.navigate')}
-        </a>
+        </NavigateButton>
       </div>
     </div>
   );
@@ -255,9 +278,6 @@ function AllDoneCard({ data }: { data: Today }) {
       <p className="mt-1 text-sm text-turtle-800/80 dark:text-turtle-200/80">
         {data.returns.length > 0 ? t('hero.today.allDoneReturns', { n: data.returns.length }) : t('hero.today.allDoneHint')}
       </p>
-      <Link to="/hero/wallet" className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl bg-sand-400 px-4 text-sm font-bold text-ink-950">
-        {t('hero.today.handCash')}
-      </Link>
     </div>
   );
 }

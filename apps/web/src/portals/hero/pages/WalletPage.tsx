@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn';
 import { dateTime, money, num, parseEgp } from '@/lib/format';
 import { useOnline } from '@/lib/hooks';
 import { useI18n } from '@/i18n';
+import { feedback } from '@/lib/feedback';
 import { Badge, Button, ErrorState, Field, Input, Skeleton, Textarea } from '@/components/ui';
 import { Gauge, Ltr, Money, OfflineBlock, Panel, RefreshButton, SectionTitle, Sheet, StickyBar, SuccessOverlay, PhotoInput } from '../components/kit';
 import { useHandovers, useHeroMutation, useInvalidateHero, useWallet } from '../lib/queries';
@@ -214,6 +215,7 @@ function HandoverSheet({ open, onClose, wallet, onDone }: { open: boolean; onClo
       }),
     {
       onSuccess: (h) => {
+        feedback('success');
         invalidate(['hero', 'handovers']);
         toast.success(t('hero.handover.doneTitle'));
         onDone(h);

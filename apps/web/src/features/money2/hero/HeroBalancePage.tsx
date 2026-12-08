@@ -51,7 +51,7 @@ export default function HeroBalancePage() {
           <p className="mt-1 text-xs text-ink-500">{t('m2.bal.dailyLeft')} <Amount cents={b.dailyLeftCents} className="font-semibold" /></p>
         )}
         <details className="mt-4 rounded-2xl bg-ink-50 p-3 text-start text-sm dark:bg-ink-800/70">
-          <summary className="cursor-pointer select-none font-semibold text-ink-700 dark:text-ink-200">{t('m2.bal.howItWorks')}</summary>
+          <summary className="flex min-h-[44px] cursor-pointer select-none items-center font-semibold text-ink-700 dark:text-ink-200">{t('m2.bal.howItWorks')}</summary>
           <dl className="mt-2 space-y-1.5">
             <Line label={t('m2.bal.payable')} cents={b.payableCents} />
             {b.heldCents > 0 && <Line label={t('m2.bal.held', { n: num(b.rules.holdHours) })} cents={-b.heldCents} />}
@@ -65,7 +65,7 @@ export default function HeroBalancePage() {
       {!b.rules.enabled && <Alert>{t('m2.bal.disabled')}</Alert>}
       {b.rules.enabled && b.methods.length === 0 && <Alert>{t('m2.bal.addMethodFirst')}</Alert>}
 
-      <SectionTitle action={<Button size="sm" variant="ghost" icon={<Plus className="h-4 w-4" />} onClick={() => setSheet('method')}>{t('m2.bal.addMethod')}</Button>}>{t('m2.bal.methods')}</SectionTitle>
+      <SectionTitle action={<Button size="sm" variant="ghost" className="!h-11" icon={<Plus className="h-4 w-4" />} onClick={() => setSheet('method')}>{t('m2.bal.addMethod')}</Button>}>{t('m2.bal.methods')}</SectionTitle>
       <MethodList methods={b.methods} onChanged={refresh} />
 
       <SectionTitle>{t('m2.bal.history')}</SectionTitle>

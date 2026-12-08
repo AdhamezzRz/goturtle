@@ -1,5 +1,7 @@
 import { translate } from '@/i18n';
 import { cairoToday, num } from '@/lib/format';
+import { availableNavApps, navTarget, navUrl } from './navigation';
+import { getPrefs } from './prefs';
 
 /** tel: link (E.164 works everywhere). */
 export const telLink = (phone: string | null | undefined) => (phone ? `tel:${phone.replace(/\s+/g, '')}` : undefined);
@@ -29,11 +31,12 @@ export function whatsappLink(phone: string, opts: { recipient: string; hero: str
   return `https://wa.me/${waDigits(phone)}?text=${encodeURIComponent(text)}`;
 }
 
-/** Google Maps directions (coordinates) or search (address). */
+/** Directions link in the hero's remembered navigation app (Google Maps by default), by pin or address. */
 export function directionsLink(lat: number | null | undefined, lng: number | null | undefined, address?: string | null) {
-  if (lat != null && lng != null) return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
-  if (address) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${address}, Cairo`)}`;
-  return undefined;
+  const target = navTarget(lat, lng, address);
+  if (!target) return undefined;
+  const app = getPrefs().navApp;
+  return navUrl(app && availableNavApps().includes(app) ? app : 'google', target);
 }
 
 /** Coordinates embedded in a Google Maps "destination=lat,lng" link. */

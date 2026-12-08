@@ -14,21 +14,23 @@ import { cairoToday, dateOnly, dateTime, money, parseEgp, timeOnly } from '@/lib
 import { useOnline } from '@/lib/hooks';
 import { errorMessage, useI18n } from '@/i18n';
 import { Badge, Button, ConfirmDialog, ErrorState, Field, Input, Skeleton, StatusBadge, Textarea } from '@/components/ui';
-import { BigAction, Chips, Ltr, Money, OfflineBlock, PageTop, Panel, PhotoInput, Sheet, SignaturePad, StickyBar, SuccessOverlay, type SignatureHandle } from '../components/kit';
+import { BigAction, Chips, Ltr, Money, OfflineBlock, PageTop, Panel, PhotoInput, Sheet, SignaturePad, StickyBar, type SignatureHandle } from '../components/kit';
+import { NavigateButton } from '../components/NavigateButton';
+import { NextStopOverlay, type StopOutcome } from '../components/NextStopOverlay';
+import { navTarget } from '../lib/navigation';
+import { feedback } from '@/lib/feedback';
 import { FAILURE_REASONS } from '../components/reasons';
 import { fetchToday, useHeroMutation, useInvalidateHero, useStop } from '../lib/queries';
 import { currentPosition } from '../lib/geo';
 import { uploadPhoto } from '../lib/media';
 import { nextStop } from '../lib/agenda';
-import { addDays, directionsLink, minutesLabel, telLink, whatsappLink } from '../lib/util';
+import { addDays, minutesLabel, telLink, whatsappLink } from '../lib/util';
 import type { DeliverBody, FailBody, StopDetail } from '../types';
 import { FailIntegrityPanel, HeroCallAction } from '@/features/integrity/hero/HeroCalls';
 import { useDoorPayment } from '@/features/money/hero/DoorPayment';
 import { HeroPreferencesBanner } from '@/features/customer/hero/HeroPreferencesBanner'; // v1.2 customer
 
 const StopMiniMap = lazy(() => import('../components/StopMiniMap'));
-
-type Done = { kind: 'delivered' | 'failed' | 'returned'; title: string; subtitle: string; next: { id: string; name: string } | null };
 
 export default function StopPage() {
   const { orderId } = useParams();
@@ -40,18 +42,19 @@ export default function StopPage() {
   const invalidate = useInvalidateHero();
   const [sheet, setSheet] = useState<'deliver' | 'fail' | 'returned' | null>(null);
   const [confirm, setConfirm] = useState<'hub' | 'returnOut' | null>(null);
-  const [done, setDone] = useState<Done | null>(null);
+  const [done, setDone] = useState<StopOutcome | null>(null);
 
   const refreshAll = () => {
     invalidate(['hero', 'stop', orderId]);
   };
 
-  const finish = async (kind: Done['kind'], title: string, subtitle: string) => {
+  // Post-action flow: haptic/sound, then the next stop card (or the route summary on the last stop).
+  const finish = async (kind: StopOutcome['kind'], title: string, subtitle: string) => {
+    feedback(kind === 'failed' ? 'warning' : 'success');
     setSheet(null);
     refreshAll();
     const fresh = await fetchToday(qc);
-    const n = nextStop(fresh, orderId);
-    setDone({ kind, title, subtitle, next: n ? { id: n.orderId, name: n.recipientName } : null });
+    setDone({ kind, title, subtitle, today: fresh, next: nextStop(fresh, orderId) });
   };
 
   const outForDelivery = useHeroMutation(async () => api<StopDetail>(`/hero/tasks/orders/${orderId}/out-for-delivery`, { method: 'POST', body: { ...(await currentPosition()) } }), {
@@ -87,7 +90,7 @@ export default function StopPage() {
   }
   if (!stop.data) return <StopSkeleton />;
   const s = stop.data;
-  const nav = s.mapsUrl ?? s.approximateMapsUrl ?? directionsLink(s.address.lat, s.address.lng, s.address.line);
+  const navTo = navTarget(s.address.lat, s.address.lng, s.address.line, s.mapsUrl, s.approximateMapsUrl);
   const brandName = s.brand.name;
 
   return (
@@ -99,7 +102,7 @@ export default function StopPage() {
             <Ltr className="font-mono">{s.trackingNumber}</Ltr>
             <button
               type="button"
-              className="grid h-7 w-7 place-items-center rounded-full hover:bg-ink-100 dark:hover:bg-ink-800"
+              className="-my-3 grid h-11 w-11 place-items-center rounded-full hover:bg-ink-100 dark:hover:bg-ink-800"
               aria-label={t('action.copy')}
               onClick={() => navigator.clipboard?.writeText(s.trackingNumber).then(() => toast.success(t('action.copied')), () => undefined)}
             >
@@ -141,7 +144,13 @@ export default function StopPage() {
           tone="whatsapp"
           external
         />
-        <BigAction href={nav} icon={<Navigation />} label={t('action.navigate')} tone="sky" external disabled={!nav} />
+        <NavigateButton
+          target={navTo}
+          className="flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-2xl bg-sky-600 px-2 text-sm font-bold text-white shadow-sm transition active:scale-[.97] [&>svg]:h-6 [&>svg]:w-6"
+        >
+          <Navigation />
+          {t('action.navigate')}
+        </NavigateButton>
       </div>
       <p className="mt-2 text-center text-sm text-ink-500">
         <Ltr className="font-semibold text-ink-700 dark:text-ink-200">{s.recipient.phoneDisplay}</Ltr>
@@ -231,7 +240,7 @@ export default function StopPage() {
             <div>
               <dt className="text-xs text-ink-500">{t('common.brand')}</dt>
               <dd>
-                <a href={telLink(s.brand.phone)} className="inline-flex min-h-[32px] items-center gap-1 font-semibold text-turtle-700 dark:text-turtle-400">
+                <a href={telLink(s.brand.phone)} className="inline-flex min-h-[44px] items-center gap-1 font-semibold text-turtle-700 dark:text-turtle-400">
                   <Store className="h-3.5 w-3.5" /> {t('hero.stop.callBrand')}
                 </a>
               </dd>
@@ -307,22 +316,15 @@ export default function StopPage() {
         description={t('hero.stop.startReturnHint', { brand: brandName })}
       />
 
-      <SuccessOverlay
-        open={!!done}
-        tone={done?.kind === 'failed' ? 'amber' : 'green'}
-        icon={done?.kind === 'failed' ? <CircleAlert className="h-16 w-16" /> : undefined}
-        title={done?.title}
-        subtitle={
-          <>
-            <p>{done?.subtitle}</p>
-            {done?.next && <p className="mt-3 text-sm font-semibold text-white">{t('hero.done.nextIs', { name: done.next.name })}</p>}
-          </>
-        }
-        continueLabel={done?.next ? t('hero.done.goNext') : t('hero.done.backToday')}
-        onContinue={() => {
-          const n = done?.next;
+      <NextStopOverlay
+        outcome={done}
+        onGo={(id) => {
           setDone(null);
-          navigate(n ? `/hero/stops/${n.id}` : '/hero', { replace: true });
+          navigate(`/hero/stops/${id}`, { replace: true });
+        }}
+        onClose={() => {
+          setDone(null);
+          navigate('/hero', { replace: true });
         }}
       />
     </div>
@@ -337,7 +339,7 @@ function StatusFooter({ s }: { s: StopDetail }) {
         <PackageCheck className="h-7 w-7 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="font-bold">{t('hero.stop.isDelivered')}</p>
-          <Link to="/hero" className="text-sm font-semibold underline underline-offset-2">{t('hero.done.backToday')}</Link>
+          <Link to="/hero" className="inline-flex min-h-[44px] items-center text-sm font-semibold underline underline-offset-2">{t('hero.done.backToday')}</Link>
         </div>
       </div>
     );

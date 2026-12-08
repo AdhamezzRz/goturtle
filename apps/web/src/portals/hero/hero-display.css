@@ -1,0 +1,77 @@
+/*
+ * Hero app display preferences (Me → Settings), applied while the hero portal is mounted through
+ * classes on <html> (sheets and overlays are portalled to <body>, so the page root is not enough):
+ *   .hero-fs + --hero-fs   bigger text (large 1.125×, extra large 1.25×) — only text grows, not spacing;
+ *   .hero-hc               "High contrast (outdoors)": pure white/black surfaces, ink text, 2px borders.
+ * Both work in light and dark mode. Other portals never get these classes.
+ */
+
+/* ---------------------------------------------------------------- text size */
+html.hero-fs-lg { --hero-fs: 1.125; }
+html.hero-fs-xl { --hero-fs: 1.25; }
+
+html.hero-fs body { font-size: calc(1rem * var(--hero-fs)); }
+html.hero-fs .text-\[10px\] { font-size: calc(10px * var(--hero-fs)); }
+html.hero-fs .text-\[11px\] { font-size: calc(11px * var(--hero-fs)); }
+html.hero-fs .text-xs { font-size: calc(0.75rem * var(--hero-fs)); line-height: calc(1rem * var(--hero-fs)); }
+html.hero-fs .text-sm { font-size: calc(0.875rem * var(--hero-fs)); line-height: calc(1.25rem * var(--hero-fs)); }
+html.hero-fs .text-base { font-size: calc(1rem * var(--hero-fs)); line-height: calc(1.5rem * var(--hero-fs)); }
+html.hero-fs .text-lg { font-size: calc(1.125rem * var(--hero-fs)); line-height: calc(1.75rem * var(--hero-fs)); }
+html.hero-fs .text-xl { font-size: calc(1.25rem * var(--hero-fs)); line-height: calc(1.75rem * var(--hero-fs)); }
+html.hero-fs input, html.hero-fs textarea, html.hero-fs select { font-size: max(1rem, 1em); }
+
+/* ---------------------------------------------------------------- high contrast: shared */
+html.hero-hc .shadow-card, html.hero-hc .shadow-sm { box-shadow: none; }
+/* Cards that only had a soft shadow get a solid outline instead. */
+html.hero-hc:not(.dark) .shadow-card:not(.border) { box-shadow: 0 0 0 2px #080C19; }
+html.dark.hero-hc .shadow-card:not(.border) { box-shadow: 0 0 0 2px #eceef3; }
+html.hero-hc .border { border-width: 2px; }
+html.hero-hc .border-t { border-top-width: 2px; }
+html.hero-hc .ring-1 { --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color); }
+html.hero-hc .text-white\/60, html.hero-hc .text-white\/70, html.hero-hc .text-white\/75,
+html.hero-hc .text-white\/80, html.hero-hc .text-white\/85, html.hero-hc .text-white\/90,
+html.hero-hc .text-turtle-100\/80 { color: #fff; }
+html.hero-hc .bg-white\/10, html.hero-hc .bg-white\/15, html.hero-hc .bg-white\/\[\.06\] { background-color: rgb(255 255 255 / 0.22); }
+html.hero-hc .opacity-80, html.hero-hc .opacity-70 { opacity: 1; }
+html.hero-hc .font-semibold { font-weight: 700; }
+html.hero-hc :focus-visible { outline: 3px solid #DBE64C; outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- high contrast: light */
+html.hero-hc:not(.dark) body,
+html.hero-hc:not(.dark) .bg-ink-50 { background-color: #fff; }
+html.hero-hc:not(.dark) .from-ink-50 { --tw-gradient-from: #fff var(--tw-gradient-from-position); }
+html.hero-hc:not(.dark) .to-ink-50\/0 { --tw-gradient-to: rgb(255 255 255 / 0) var(--tw-gradient-to-position); }
+html.hero-hc:not(.dark) .text-ink-300, html.hero-hc:not(.dark) .text-ink-400, html.hero-hc:not(.dark) .text-ink-500,
+html.hero-hc:not(.dark) .text-ink-600, html.hero-hc:not(.dark) .text-ink-700 { color: #080C19; }
+html.hero-hc:not(.dark) .text-ink-800, html.hero-hc:not(.dark) .text-ink-900 { color: #000; }
+html.hero-hc:not(.dark) .text-turtle-700 { color: #045434; }
+html.hero-hc:not(.dark) .text-turtle-800\/80 { color: #06452c; }
+html.hero-hc:not(.dark) .text-sand-700 { color: #923a0e; }
+html.hero-hc:not(.dark) .border-ink-100, html.hero-hc:not(.dark) .border-ink-200,
+html.hero-hc:not(.dark) .divide-ink-100 > :not([hidden]) ~ :not([hidden]) { border-color: #080C19; }
+html.hero-hc:not(.dark) .ring-ink-100, html.hero-hc:not(.dark) .ring-ink-200 { --tw-ring-color: #080C19; }
+html.hero-hc:not(.dark) .bg-ink-100 { background-color: #fff; box-shadow: inset 0 0 0 2px #080C19; }
+html.hero-hc:not(.dark) nav.safe-bottom { background-color: #fff; border-top: 2px solid #080C19; }
+html.hero-hc:not(.dark) .placeholder\:text-ink-400::placeholder { color: #40485d; }
+
+/* ---------------------------------------------------------------- high contrast: dark */
+html.dark.hero-hc body,
+html.dark.hero-hc .dark\:bg-ink-950, html.dark.hero-hc .dark\:bg-ink-900 { background-color: #000; }
+html.dark.hero-hc .dark\:bg-ink-800 { background-color: #000; box-shadow: inset 0 0 0 2px #eceef3; }
+html.dark.hero-hc .dark\:from-ink-950 { --tw-gradient-from: #000 var(--tw-gradient-from-position); }
+html.dark.hero-hc .dark\:to-ink-950\/0 { --tw-gradient-to: rgb(0 0 0 / 0) var(--tw-gradient-to-position); }
+html.dark.hero-hc .text-ink-300, html.dark.hero-hc .text-ink-400, html.dark.hero-hc .text-ink-500,
+html.dark.hero-hc .text-ink-600, html.dark.hero-hc .dark\:text-ink-100, html.dark.hero-hc .dark\:text-ink-200,
+html.dark.hero-hc .dark\:text-ink-300, html.dark.hero-hc .dark\:text-ink-400 { color: #fff; }
+html.dark.hero-hc .dark\:border-ink-700, html.dark.hero-hc .dark\:border-ink-800,
+html.dark.hero-hc .dark\:divide-ink-800 > :not([hidden]) ~ :not([hidden]) { border-color: #eceef3; }
+html.dark.hero-hc .dark\:ring-ink-700, html.dark.hero-hc .dark\:ring-ink-800 { --tw-ring-color: #eceef3; }
+html.dark.hero-hc nav.safe-bottom { background-color: #000; border-top: 2px solid #eceef3; }
+
+/* ---------------------------------------------------------------- map controls: 44 px touch targets */
+.hero-map.leaflet-container .leaflet-bar a,
+.hero-map .leaflet-container .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 22px; }
+html.hero-hc .ring-lime-300\/25 { --tw-ring-color: #DBE64C; }
+
+/* Shared <Tabs> inside the hero app: 44 px tall tap targets. */
+.hero-tabs > button { min-height: 44px; }

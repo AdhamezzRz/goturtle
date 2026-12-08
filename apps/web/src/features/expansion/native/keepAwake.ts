@@ -11,13 +11,24 @@ interface WakeLockSentinelLike { release(): Promise<void>; released: boolean }
 
 let holders = 0;
 let sentinel: WakeLockSentinelLike | null = null;
+let pending: Promise<void> | null = null;
 
 async function acquire() {
   const native = plugin<KeepAwakePlugin>('KeepAwake');
   if (native) return native.keepAwake().catch(() => undefined);
   const wl = (navigator as unknown as { wakeLock?: { request(type: 'screen'): Promise<WakeLockSentinelLike> } }).wakeLock;
-  if (!wl || document.visibilityState !== 'visible' || (sentinel && !sentinel.released)) return;
-  sentinel = await wl.request('screen').catch(() => null);
+  if (!wl || document.visibilityState !== 'visible' || (sentinel && !sentinel.released) || pending) return;
+  // One request at a time; a lock granted after the last holder left is released at once.
+  pending = wl
+    .request('screen')
+    .then((s) => {
+      if (holders > 0) sentinel = s;
+      else void s.release().catch(() => undefined);
+    }, () => undefined)
+    .finally(() => {
+      pending = null;
+    });
+  await pending;
 }
 
 async function release() {

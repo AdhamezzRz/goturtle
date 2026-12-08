@@ -100,7 +100,7 @@ export default function AchievementsPage() {
       <Tabs
         value={period}
         onChange={setPeriod}
-        className="mb-3"
+        className="hero-tabs mb-3"
         tabs={[
           { value: 'day', label: t('common.today') },
           { value: 'week', label: t('hero.earnings.week') },

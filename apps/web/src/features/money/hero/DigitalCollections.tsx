@@ -54,7 +54,7 @@ export function DigitalCollectionsSection() {
                 role="tab"
                 aria-selected={filter === f}
                 onClick={() => setFilter(f)}
-                className={cn('h-9 shrink-0 rounded-full px-3 text-xs font-semibold', filter === f ? 'bg-ink-900 text-white dark:bg-white dark:text-ink-900' : 'bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200')}
+                className={cn('h-11 min-w-[44px] shrink-0 rounded-full px-3.5 text-xs font-semibold', filter === f ? 'bg-ink-900 text-white dark:bg-white dark:text-ink-900' : 'bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200')}
               >
                 {f === 'ALL' ? t('common.all') : t(`state.${f}`)}
               </button>

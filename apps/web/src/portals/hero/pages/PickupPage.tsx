@@ -14,7 +14,9 @@ import { BigAction, Chips, Ltr, Money, OfflineBlock, PageTop, Panel, SectionTitl
 import { cameraScanSupported, extractTrackingNumber, Scanner, type ScanFeedback } from '../components/Scanner';
 import { useHeroMutation, useInvalidateHero, usePickup } from '../lib/queries';
 import { currentPosition } from '../lib/geo';
-import { directionsLink, telLink } from '../lib/util';
+import { telLink } from '../lib/util';
+import { navTarget } from '../lib/navigation';
+import { NavigateButton } from '../components/NavigateButton';
 import type { PickupDetail, ScanResult } from '../types';
 
 const StopMiniMap = lazy(() => import('../components/StopMiniMap'));
@@ -161,7 +163,7 @@ export default function PickupPage() {
   const expected = p.ordersCount || p.expectedCount || 0;
   const unscanned = p.orders.filter((o) => !o.scanned && !offlineCodes.includes(o.trackingNumber));
   const phone = p.location?.phone ?? p.brand.phone;
-  const nav = directionsLink(p.location?.lat, p.location?.lng, p.location?.addressLine);
+  const navTo = navTarget(p.location?.lat, p.location?.lng, p.location?.addressLine);
 
   return (
     <div>
@@ -192,7 +194,13 @@ export default function PickupPage() {
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         <BigAction href={telLink(phone)} icon={<Phone />} label={t('action.call')} tone="green" disabled={!phone} />
-        <BigAction href={nav} icon={<Navigation />} label={t('action.navigate')} tone="sky" external disabled={!nav} />
+        <NavigateButton
+          target={navTo}
+          className="flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-2xl bg-sky-600 px-2 text-sm font-bold text-white shadow-sm transition active:scale-[.97] [&>svg]:h-6 [&>svg]:w-6"
+        >
+          <Navigation />
+          {t('action.navigate')}
+        </NavigateButton>
       </div>
 
       <Panel className="mt-3">

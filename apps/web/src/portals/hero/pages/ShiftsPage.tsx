@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn';
 import { cairoToday, dateTime, money, timeOnly } from '@/lib/format';
 import { useOnline } from '@/lib/hooks';
 import { useI18n } from '@/i18n';
+import { feedback } from '@/lib/feedback';
 import { Badge, Button, ErrorState, Skeleton } from '@/components/ui';
 import { Money, OfflineBlock, Panel, RefreshButton, SectionTitle, Sheet, StickyBar, SuccessOverlay, useNow } from '../components/kit';
 import { useHeroMutation, useInvalidateHero, useProfile, useShifts } from '../lib/queries';
@@ -117,6 +118,7 @@ export default function ShiftsPage() {
         onDone={(kind, res) => {
           setClock(null);
           const warn = !!res.warnings?.includes('GEOFENCE_WARNING');
+          feedback(warn ? 'warning' : 'success');
           const base = kind === 'in' ? t('hero.shifts.inDoneHint', { time: timeOnly(res.endAt) }) : t('hero.shifts.outDoneHint', { worked: minutesLabel(res.workedMinutes), amount: money(res.earnedCents) });
           setDone({
             title: kind === 'in' ? t('hero.shifts.inDone') : t('hero.shifts.outDone'),
@@ -238,7 +240,7 @@ function ShiftRow({ s, onConfirm }: { s: Shift; onConfirm?: () => void }) {
         </div>
       )}
       {onConfirm && (
-        <Button variant="outline" size="sm" className="mt-2 h-10" icon={<CalendarCheck className="h-4 w-4" />} onClick={onConfirm}>
+        <Button variant="outline" size="sm" className="mt-2 !h-11" icon={<CalendarCheck className="h-4 w-4" />} onClick={onConfirm}>
           {t('hero.shifts.confirm')}
         </Button>
       )}

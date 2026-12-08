@@ -47,7 +47,7 @@ export function PageTop({ to = '/hero', title, subtitle, end }: { to?: string; t
       </Link>
       <div className="min-w-0 flex-1">
         <h1 className="truncate font-display text-xl font-bold text-ink-900 dark:text-white">{title}</h1>
-        {subtitle && <div className="truncate text-xs text-ink-500">{subtitle}</div>}
+        {subtitle && <div className="overflow-x-clip text-ellipsis whitespace-nowrap text-xs text-ink-500">{subtitle}</div>}
       </div>
       {end}
     </div>

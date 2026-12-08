@@ -41,7 +41,7 @@ export default function EarningsPage() {
       <Tabs
         value={period}
         onChange={setPeriod}
-        className="mb-4"
+        className="hero-tabs mb-4"
         tabs={[
           { value: 'today', label: t('common.today') },
           { value: 'week', label: t('hero.earnings.week') },

@@ -5,12 +5,14 @@ import { LiveMap, type MapPoint } from '@/components/ui/Map';
 import { timeOnly } from '@/lib/format';
 import { useI18n } from '@/i18n';
 import { Badge, EmptyState, ErrorState, Skeleton, StatusBadge } from '@/components/ui';
-import { Money, RefreshButton, Sheet } from '../components/kit';
+import { Money, RefreshButton, Sheet, StickyBar } from '../components/kit';
 import { stopTone } from '../components/rows';
 import { useProfile, useToday } from '../lib/queries';
 import { useGeo } from '../lib/geo';
 import { routeStops, nextStop } from '../lib/agenda';
-import { coordsFromMapsUrl, directionsLink } from '../lib/util';
+import { coordsFromMapsUrl } from '../lib/util';
+import { navTarget } from '../lib/navigation';
+import { NavigateButton } from '../components/NavigateButton';
 import type { Pickup, TodayStop } from '../types';
 
 type Selected = { kind: 'stop'; stop: TodayStop } | { kind: 'pickup'; pickup: Pickup };
@@ -78,7 +80,7 @@ export default function MapPage() {
       ) : (
         <div className="relative isolate z-0">
           {/* Remount once when my first GPS fix arrives so the initial fit includes me. */}
-          <LiveMap key={me ? 'me' : 'no-me'} points={points} route={route} height="calc(100dvh - 360px)" className="min-h-[300px] shadow-card" />
+          <LiveMap key={me ? 'me' : 'no-me'} points={points} route={route} height={next ? "calc(100dvh - 450px)" : "calc(100dvh - 360px)"} className="hero-map min-h-[280px] shadow-card" />
         </div>
       )}
 
@@ -92,15 +94,26 @@ export default function MapPage() {
       {unlocated > 0 && <p className="mt-2 px-1 text-xs text-ink-500">{t('hero.map.unlocated', { n: unlocated })}</p>}
 
       {next && (
-        <Link to={`/hero/stops/${next.orderId}`} className="mt-3 flex items-center gap-3 rounded-2xl bg-violet-600 p-3 text-white shadow-card active:scale-[.99]">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white font-display text-xl font-extrabold text-violet-700">{next.seq ?? '·'}</span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-white/75">{t('hero.today.nextStop')}</p>
-            <p className="truncate font-bold">{next.recipientName}</p>
+        <StickyBar>
+          <div className="flex items-stretch gap-2">
+            <Link to={`/hero/stops/${next.orderId}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl bg-violet-600 p-3 text-white shadow-card active:scale-[.99]">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white font-display text-xl font-extrabold text-violet-700">{next.seq ?? '·'}</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-white/75">{t('hero.today.nextStop')}</p>
+                <p className="truncate font-bold">{next.recipientName}</p>
+                {next.collectCents > 0 && <Money cents={next.collectCents} className="font-display text-base font-extrabold text-sand-200" />}
+              </div>
+              <ArrowUpRight className="h-5 w-5 shrink-0 rtl:-scale-x-100" />
+            </Link>
+            <NavigateButton
+              target={navTarget(null, null, next.address, next.mapsUrl)}
+              className="flex w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl bg-sky-600 px-1 text-xs font-bold text-white shadow-card active:bg-sky-700"
+            >
+              <Navigation className="h-6 w-6" />
+              {t('action.navigate')}
+            </NavigateButton>
           </div>
-          {next.collectCents > 0 && <Money cents={next.collectCents} className="font-display text-lg font-extrabold text-sand-200" />}
-          <ArrowUpRight className="h-5 w-5 shrink-0 rtl:-scale-x-100" />
-        </Link>
+        </StickyBar>
       )}
 
       <Sheet open={!!selected} onClose={() => setSelected(null)} title={selected?.kind === 'stop' ? selected.stop.recipientName : selected?.kind === 'pickup' ? selected.pickup.brand.name : ''}>
@@ -122,8 +135,7 @@ function Legend({ color, label, ring }: { color: string; label: string; ring?: b
 
 function StopPreview({ stop }: { stop: TodayStop }) {
   const { t, pick } = useI18n();
-  const at = coordsFromMapsUrl(stop.mapsUrl);
-  const nav = stop.mapsUrl ?? directionsLink(at?.[0], at?.[1], stop.address);
+  const target = navTarget(null, null, stop.address, stop.mapsUrl);
   return (
     <div className="space-y-3 pb-2">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -139,9 +151,9 @@ function StopPreview({ stop }: { stop: TodayStop }) {
         {stop.collectCents > 0 && <Money cents={stop.collectCents} className="font-display text-2xl font-extrabold text-sand-700 dark:text-sand-300" />}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <a href={nav} target="_blank" rel="noopener noreferrer" className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-sky-600 font-bold text-white">
+        <NavigateButton target={target} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-sky-600 font-bold text-white">
           <Navigation className="h-5 w-5" /> {t('action.navigate')}
-        </a>
+        </NavigateButton>
         <Link to={`/hero/stops/${stop.orderId}`} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-turtle-600 font-bold text-white">
           {t('hero.map.openStop')}
         </Link>
@@ -152,15 +164,15 @@ function StopPreview({ stop }: { stop: TodayStop }) {
 
 function PickupPreview({ pickup }: { pickup: Pickup }) {
   const { t } = useI18n();
-  const nav = directionsLink(pickup.location?.lat, pickup.location?.lng, pickup.location?.addressLine);
+  const target = navTarget(pickup.location?.lat, pickup.location?.lng, pickup.location?.addressLine);
   return (
     <div className="space-y-3 pb-2">
       <p className="flex items-center gap-2 text-sm text-ink-700 dark:text-ink-200"><Store className="h-4 w-4" /> {pickup.location?.name} — {pickup.location?.addressLine}</p>
       {pickup.timeWindow && <Badge tone="info"><Clock className="h-3 w-3" /> <span className="ltr">{pickup.timeWindow}</span></Badge>}
       <div className="grid grid-cols-2 gap-2">
-        <a href={nav} target="_blank" rel="noopener noreferrer" className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-sky-600 font-bold text-white">
+        <NavigateButton target={target} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-sky-600 font-bold text-white">
           <Navigation className="h-5 w-5" /> {t('action.navigate')}
-        </a>
+        </NavigateButton>
         <Link to={`/hero/pickups/${pickup.id}`} className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-turtle-600 font-bold text-white">
           {t('hero.map.openPickup')}
         </Link>
