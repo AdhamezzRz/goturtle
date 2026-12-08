@@ -26,6 +26,8 @@ export function configureApp(app: NestExpressApplication) {
     contentSecurityPolicy: {
       useDefaults: true,
       directives: {
+        // 'wasm-unsafe-eval' lets the bundled barcode reader (ZXing WebAssembly) compile; it does not allow JS eval.
+        'script-src': ["'self'", "'wasm-unsafe-eval'"],
         'img-src': ["'self'", 'data:', 'blob:', 'https://server.arcgisonline.com', 'https://*.arcgisonline.com', ...mapTileHosts],
         'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
