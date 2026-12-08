@@ -7,6 +7,7 @@ export class ListEtaDocumentsQuery extends PageQuery {
   @ApiPropertyOptional({ enum: Object.values(EtaDocumentStatus) }) @IsOptional() @IsIn(Object.values(EtaDocumentStatus)) status?: EtaDocumentStatus;
   @ApiPropertyOptional({ enum: Object.values(EtaDocumentType) }) @IsOptional() @IsIn(Object.values(EtaDocumentType)) documentType?: EtaDocumentType;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(32) brandId?: string;
+  @ApiPropertyOptional({ description: 'Only documents of this settlement' }) @IsOptional() @IsString() @MaxLength(32) settlementId?: string;
 }
 
 export class TaxProfileDto {

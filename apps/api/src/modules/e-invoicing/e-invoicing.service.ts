@@ -403,6 +403,7 @@ export class EInvoicingService implements OnModuleInit {
     const conds: SQL[] = [];
     if (brandId) conds.push(eq(etaDocuments.brandId, brandId));
     else if (q.brandId) conds.push(eq(etaDocuments.brandId, q.brandId));
+    if (q.settlementId) conds.push(eq(etaDocuments.settlementId, q.settlementId));
     if (q.status) conds.push(eq(etaDocuments.status, q.status));
     if (q.documentType) conds.push(eq(etaDocuments.documentType, q.documentType));
     if (q.q) {

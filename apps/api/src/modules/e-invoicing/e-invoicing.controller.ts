@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, HttpStatus, Param, Post, Put, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Access, CurrentPrincipal, RequestMeta, type RequestMetaInfo } from '../../common/decorators';
+import { DomainError } from '../../common/errors';
 import { brandScope, type Principal } from '../../common/principal';
 import { CreditNoteDto, EtaReasonDto, ListEtaDocumentsQuery, TaxProfileDto } from './e-invoicing.dto';
 import { EInvoicingService } from './e-invoicing.service';
@@ -127,6 +128,7 @@ export class BrandEInvoicesController {
   @Put('tax-profile')
   @ApiOperation({ summary: 'Brand: update its tax registration number and address for e-invoices' })
   saveTaxProfile(@Body() dto: TaxProfileDto, @CurrentPrincipal() p: Principal, @RequestMeta() meta: RequestMetaInfo) {
+    if (p.kind !== 'user' || p.role !== 'BRAND_OWNER') throw new DomainError('OWNER_ONLY', 'Only the brand owner can change the tax details', HttpStatus.FORBIDDEN);
     return this.eta.saveTaxProfile(brandScope(p)!, dto, p, meta);
   }
 

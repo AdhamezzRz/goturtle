@@ -19,6 +19,7 @@ import type { TrackingData } from '../types';
 import { TrackingIntegrityCards } from '@/features/integrity/customer/TrackingIntegrityCards';
 import '../i18n';
 import { PartnerTrackingBlock } from '@/features/intake/partners/PartnerTrackingBlock';
+import { TrackingSlotCard } from '@/features/money2/customer/TrackingSlotCard'; // v1.2 money
 
 const LiveHeroMap = lazy(() => import('../LiveHeroMap'));
 const PinMap = lazy(() => import('@/portals/brand/components/PinMap'));
@@ -152,6 +153,7 @@ export default function TrackingPage() {
 
           <PartnerTrackingBlock tracking={d} />
           {d.verified && d.details && <DeliveryInfo d={d} />}
+          {d.verified && <TrackingSlotCard tn={tn} />}{/* v1.2 money */}
 
           </div>
           <div className="space-y-4 lg:sticky lg:top-4">

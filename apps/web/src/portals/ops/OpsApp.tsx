@@ -5,6 +5,8 @@ import {
   PackageSearch, Plug, Radar, ReceiptText, ScanLine, Server, Tags, Truck, Users, UserSquare2, Wallet,
   ShieldCheck, FileWarning, Handshake, TrendingUp, HandCoins, QrCode,
 } from 'lucide-react';
+import { ArrowDownToLine, Clock, CreditCard, Flame, FileText } from 'lucide-react'; // v1.2 money
+import '@/features/money2/i18n'; // v1.2 money (nav labels)
 import { AppShell, type NavGroup } from '@/components/layout/AppShell';
 import { PageLoader } from '@/components/ui';
 import { useI18n } from '@/i18n';
@@ -49,6 +51,11 @@ const p = {
   Claims: lazy(() => import('./pages/claims/ClaimsPage')),
   ClaimDetail: lazy(() => import('./pages/claims/ClaimDetailPage')),
   Advances: lazy(() => import('./pages/finance/AdvancesPage')),
+  HeroPayouts: lazy(() => import('@/features/money2/ops/HeroPayoutsPage')), // v1.2 money
+  EInvoices: lazy(() => import('@/features/money2/ops/EInvoicesPage')), // v1.2 money
+  Gateway: lazy(() => import('@/features/money2/ops/GatewayPage')), // v1.2 money
+  Surcharges: lazy(() => import('@/features/money2/ops/SurchargesPage')), // v1.2 money
+  TimeSlots: lazy(() => import('@/features/money2/ops/TimeSlotsPage')), // v1.2 money
   Collections: lazy(() => import('./pages/finance/CollectionsPage')),
   Partners: lazy(() => import('./pages/partners/PartnersPage')),
   Forecast: lazy(() => import('./pages/forecast/ForecastPage')),
@@ -95,6 +102,9 @@ export default function OpsApp() {
         { to: '/ops/finance/payouts', label: t('ops.nav.payouts'), icon: <Users />, permission: 'finance.read' },
         { to: '/ops/finance/advances', label: t('ops.nav.advances'), icon: <HandCoins />, permission: 'finance.read' },
         { to: '/ops/finance/collections', label: t('ops.nav.collections'), icon: <QrCode />, permission: 'finance.read' },
+        { to: '/ops/finance/hero-payouts', label: t('ops.nav.heroPayouts'), icon: <ArrowDownToLine />, permission: 'finance.read' }, // v1.2 money
+        { to: '/ops/finance/e-invoices', label: t('ops.nav.eInvoices'), icon: <FileText />, permission: 'finance.read' }, // v1.2 money
+        { to: '/ops/finance/gateway', label: t('ops.nav.gateway'), icon: <CreditCard />, permission: 'finance.read' }, // v1.2 money
       ],
     },
     {
@@ -102,12 +112,14 @@ export default function OpsApp() {
       items: [
         { to: '/ops/brands', label: t('ops.nav.brands'), icon: <Building2 />, permission: 'brands.read' },
         { to: '/ops/pricing', label: t('ops.nav.pricing'), icon: <Tags />, permission: 'pricing.manage' },
+        { to: '/ops/surcharges', label: t('ops.nav.surcharges'), icon: <Flame />, permission: 'finance.read' }, // v1.2 money
       ],
     },
     {
       label: t('ops.nav.group.admin'),
       items: [
         { to: '/ops/network', label: t('ops.nav.network'), icon: <Network />, permission: 'network.read' },
+        { to: '/ops/time-slots', label: t('ops.nav.timeSlots'), icon: <Clock />, permission: 'network.read' }, // v1.2 money
         { to: '/ops/users', label: t('ops.nav.users'), icon: <Users />, permission: 'users.read' },
         { to: '/ops/integrations', label: t('ops.nav.integrations'), icon: <Plug />, permission: 'integrations.manage' },
         { to: '/ops/settings', label: t('ops.nav.settings'), icon: <Cog />, permission: 'settings.manage' },
@@ -160,6 +172,11 @@ export default function OpsApp() {
           <Route path="claims/:id" element={<p.ClaimDetail />} />
           <Route path="finance/advances" element={<p.Advances />} />
           <Route path="finance/collections" element={<p.Collections />} />
+          <Route path="finance/hero-payouts" element={<p.HeroPayouts />} />{/* v1.2 money */}
+          <Route path="finance/e-invoices" element={<p.EInvoices />} />{/* v1.2 money */}
+          <Route path="finance/gateway" element={<p.Gateway />} />{/* v1.2 money */}
+          <Route path="surcharges" element={<p.Surcharges />} />{/* v1.2 money */}
+          <Route path="time-slots" element={<p.TimeSlots />} />{/* v1.2 money */}
           <Route path="partners" element={<p.Partners />} />
           <Route path="forecast" element={<p.Forecast />} />
           <Route path="*" element={<Navigate to="/ops" replace />} />

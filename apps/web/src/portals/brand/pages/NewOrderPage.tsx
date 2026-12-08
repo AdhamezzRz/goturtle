@@ -16,6 +16,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Selec
 import { copyText, Money, nameOf, Row, Segmented, SectionTitle, tomorrowCairo, useCanCreate, useLocations, useMyBrand, useZones } from '../components/common';
 import type { DetectZoneResult, OrderDetail, QuoteResult, RateCard } from '../components/types';
 import { RecipientInsights } from '@/features/integrity/brand/BrandIntegrity';
+import { OrderSlotPicker } from '@/features/money2/brand/OrderSlotPicker'; // v1.2 money
 import './i18n';
 
 const PinMap = lazy(() => import('../components/PinMap'));
@@ -478,6 +479,7 @@ function Success({ order, onAnother }: { order: OrderDetail; onAnother: () => vo
             <div className="rounded-xl bg-ink-50 p-3 dark:bg-ink-800/60"><p className="text-xs text-ink-500">{t('brand.new.totalFees')}</p><Money cents={order.totalFeesCents} className="font-semibold" /></div>
             {order.promisedBy && <div className="col-span-2 rounded-xl bg-ink-50 p-3 dark:bg-ink-800/60"><p className="text-xs text-ink-500">{t('brand.order.promised')}</p><p className="font-semibold">{dateOnly(order.promisedBy)}</p></div>}
           </div>
+          <OrderSlotPicker orderId={order.id} />{/* v1.2 money */}
           <div className="grid gap-2 sm:grid-cols-3">
             <Button variant="outline" icon={<Printer className="h-4 w-4" />} onClick={() => navigate(`/brand/orders/labels?ids=${order.id}`)}>{t('brand.order.printLabel')}</Button>
             <Button variant="outline" onClick={() => navigate(`/brand/orders/${order.id}`)}>{t('brand.new.viewOrder')}</Button>
