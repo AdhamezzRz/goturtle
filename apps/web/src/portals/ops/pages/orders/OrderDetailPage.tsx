@@ -19,6 +19,7 @@ import { OrderIntegrityPanel } from '@/features/integrity/ops/OrderIntegrityPane
 import './i18n';
 import { OpsOrderMoneyPanel } from '@/features/money/orders/OrderMoneyPanels';
 import { PartnerHandoffPanel } from '@/features/intake/partners/PartnerHandoffPanel';
+import { OrderPreferencesPanel } from '@/features/customer/ops/OrderPreferencesPanel'; // v1.2 customer
 
 type ModalKey = 'status' | 'assign' | 'cancel' | 'edit' | null;
 
@@ -95,6 +96,7 @@ export default function OrderDetailPage() {
           <RecipientCard o={o} />
           <MoneyCard o={o} />
           <OpsOrderMoneyPanel orderId={o.id} />
+          <OrderPreferencesPanel orderId={o.id} /> {/* v1.2 customer */}
           <LogisticsCard o={o} />
           <PartnerHandoffPanel order={o} />
           <PackageCard o={o} />

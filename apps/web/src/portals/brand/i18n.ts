@@ -9,6 +9,8 @@ registerDictionary({
   'brand.nav.pickups': { en: 'Pickups', ar: 'مواعيد الاستلام' },
   'brand.nav.orderLinks': { en: 'Order links', ar: 'روابط الطلب' },
   'brand.nav.claims': { en: 'Claims', ar: 'المطالبات' },
+  'brand.nav.returns': { en: 'Returns', ar: 'المرتجعات' }, // v1.2 customer
+  'brand.nav.insights': { en: 'Insights', ar: 'رؤى الأداء' }, // v1.2 customer
   'brand.nav.group.business': { en: 'Business', ar: 'الأعمال' },
   'brand.nav.wallet': { en: 'Wallet & settlements', ar: 'المحفظة والتسويات' },
   'brand.nav.analytics': { en: 'Analytics', ar: 'التحليلات' },

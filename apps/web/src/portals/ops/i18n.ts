@@ -35,6 +35,9 @@ registerDictionary({
   'ops.nav.claims': { en: 'Claims', ar: 'المطالبات' },
   'ops.nav.partners': { en: 'Partner carriers', ar: 'شركات الشحن الشريكة' },
   'ops.nav.forecast': { en: 'Demand forecast', ar: 'توقع الطلب' },
+  'ops.nav.returns': { en: 'Return requests', ar: 'طلبات الإرجاع' }, // v1.2 customer
+  'ops.nav.messaging': { en: 'Message delivery', ar: 'توصيل الرسائل' }, // v1.2 customer
+  'ops.nav.bot': { en: 'WhatsApp assistant', ar: 'مساعد واتساب' }, // v1.2 customer
   'ops.nav.advances': { en: 'Early payouts & advances', ar: 'الدفعات المبكرة والسلف' },
   'ops.nav.collections': { en: 'Digital collections', ar: 'التحصيل الإلكتروني' },
   'ops.nav.system': { en: 'System & jobs', ar: 'النظام والمهام' },

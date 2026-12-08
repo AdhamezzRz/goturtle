@@ -8,6 +8,7 @@ import { seedPlatformDemo } from './platform.demo';
 import { seedIntegrityDemo } from './integrity.demo';
 import { seedMoneyDemo } from './money.demo';
 import { seedIntakeDemo } from './intake.demo';
+import { seedCustomerDemo } from './customer.demo'; // v1.2 customer
 
 /**
  * Demo activity generated through the real services (so the ledger, events,
@@ -20,6 +21,7 @@ export async function runDemoSteps(app: INestApplicationContext) {
   await seedIntegrityDemo(app);
   await seedMoneyDemo(app);
   await seedIntakeDemo(app);
+  await seedCustomerDemo(app); // v1.2 customer
 }
 
 /** CLI entry (npm run db:seed): boots its own application context. */
