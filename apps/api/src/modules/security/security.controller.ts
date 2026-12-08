@@ -12,7 +12,8 @@ import { AuthService } from '../auth/auth.service';
 import { LoginProtectionService } from './login-protection.service';
 import { SessionsService } from './sessions.service';
 import { invalidCode, TwoFactorService } from './two-factor.service';
-import { AdminSessionsQueryDto, ChallengeCodeDto, ChallengeDto, CodeDto, CurrentSessionId, PasswordCodeDto } from './security.dto';
+import { AdminSessionsQueryDto, ChallengeCodeDto, ChallengeDto, CodeDto, CurrentSessionId, ErrorEventsQueryDto, ErrorStatusDto, PasswordCodeDto } from './security.dto';
+import { ErrorEventsService } from './error-events.service';
 
 const STRICT = { default: { limit: 10, ttl: 60_000 } };
 const SELF = { actors: ['staff', 'brand', 'courier'] as Array<'staff' | 'brand' | 'courier'> };
@@ -90,6 +91,7 @@ export class SecurityController {
     private readonly twoFactor: TwoFactorService,
     private readonly sessions: SessionsService,
     private readonly protection: LoginProtectionService,
+    private readonly errors: ErrorEventsService,
   ) {}
 
   // ---------------------------------------------------------------- two-step (self)
@@ -226,5 +228,29 @@ export class SecurityController {
   @HttpCode(200)
   unlock(@Param('id') id: string, @CurrentPrincipal() p: Principal, @RequestMeta() meta: RequestMetaInfo) {
     return this.protection.unlock(id, p, meta);
+  }
+
+  // ---------------------------------------------------------------- error alerts
+
+  @Access({ actors: ['staff'], permissions: ['settings.manage'] })
+  @Get('errors')
+  @ApiOperation({ summary: 'Server errors and failed jobs, one row per fingerprint (newest first), with counts per status' })
+  errorList(@Query() q: ErrorEventsQueryDto) {
+    return this.errors.list(q);
+  }
+
+  @Access({ actors: ['staff'], permissions: ['settings.manage'] })
+  @Get('errors/:id')
+  @ApiOperation({ summary: 'One error with its stack trace and (secret-free) request context' })
+  errorDetail(@Param('id') id: string) {
+    return this.errors.get(id);
+  }
+
+  @Access({ actors: ['staff'], permissions: ['settings.manage'] })
+  @Post('errors/:id/status')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Mark an error resolved or ignored (with a note), or open it again' })
+  errorStatus(@Param('id') id: string, @Body() dto: ErrorStatusDto, @CurrentPrincipal() p: Principal, @RequestMeta() meta: RequestMetaInfo) {
+    return this.errors.setStatus(id, dto.status, dto.note, p, meta);
   }
 }

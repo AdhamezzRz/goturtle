@@ -1,7 +1,7 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsString, Length, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import { PageQuery } from '../../common/pagination';
 
 /** The session id (`sid`) of the access token that made the request, or null for older tokens. */
@@ -49,4 +49,28 @@ export class AdminSessionsQueryDto extends PageQuery {
   @Transform(({ value }) => value === true || value === 'true' || value === '1')
   @IsBoolean()
   includeEnded?: boolean;
+}
+
+export class ErrorEventsQueryDto extends PageQuery {
+  @ApiPropertyOptional({ enum: ['OPEN', 'RESOLVED', 'IGNORED'] })
+  @IsOptional()
+  @IsIn(['OPEN', 'RESOLVED', 'IGNORED'])
+  status?: 'OPEN' | 'RESOLVED' | 'IGNORED';
+
+  @ApiPropertyOptional({ enum: ['HTTP', 'JOB'] })
+  @IsOptional()
+  @IsIn(['HTTP', 'JOB'])
+  kind?: 'HTTP' | 'JOB';
+}
+
+export class ErrorStatusDto {
+  @ApiProperty({ enum: ['OPEN', 'RESOLVED', 'IGNORED'] })
+  @IsIn(['OPEN', 'RESOLVED', 'IGNORED'])
+  status!: 'OPEN' | 'RESOLVED' | 'IGNORED';
+
+  @ApiPropertyOptional({ description: 'What was done about it' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
 }
