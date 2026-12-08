@@ -69,8 +69,8 @@ function PolicyCard({ canEdit }: { canEdit: boolean }) {
       <div className="grid gap-4 md:grid-cols-2">
         {toggle('enabled', t('cx.returns.policy.enabled'))}
         {toggle('exchangeAllowed', t('cx.returns.policy.exchange'))}
-        <Field label={t('cx.returns.policy.window')}>
-          {(id) => <Input id={id} type="number" dir="ltr" min={1} max={90} disabled={!canEdit} value={v.windowDays} onChange={(e) => set('windowDays', Math.round(Number(e.target.value)))} trailing={<span className="text-xs text-ink-500">{t('cx.returns.policy.days')}</span>} />}
+        <Field label={`${t('cx.returns.policy.window')} (${t('cx.returns.policy.days')})`}>
+          {(id) => <Input id={id} type="number" dir="ltr" min={1} max={90} disabled={!canEdit} value={v.windowDays} onChange={(e) => set('windowDays', Math.round(Number(e.target.value)))} />}
         </Field>
         <Field label={t('cx.returns.policy.payer')}>
           {(id) => <Select id={id} disabled={!canEdit} value={v.feePayer} onChange={(e) => set('feePayer', e.target.value as ReturnPolicy['feePayer'])} options={[{ value: 'CUSTOMER', label: t('cx.ret.payer.CUSTOMER') }, { value: 'BRAND', label: t('cx.ret.payer.BRAND') }]} />}

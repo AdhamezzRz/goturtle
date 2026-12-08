@@ -25,7 +25,7 @@ export default function BotSimulatorPage() {
   const [messages, setMessages] = useState<BotMessage[]>([]);
   const [last, setLast] = useState<BotTurn | null>(null);
   const [viewing, setViewing] = useState<BotSession | null>(null);
-  const endRef = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const sessions = useQuery({ queryKey: ['bot', 'sessions'], queryFn: () => api<Paginated<BotSession>>('/bot/sessions', { query: { pageSize: 20 } }) });
   const history = useQuery({
     queryKey: ['bot', 'messages', viewing?.id],
@@ -39,7 +39,7 @@ export default function BotSimulatorPage() {
     if (sim) setPhone(sim.phone);
   }, [sessions.data, phone]);
   useEffect(() => { if (viewing && history.data) setMessages(history.data); }, [viewing, history.data]);
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [messages]);
+  useEffect(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; }, [messages]);
 
   const send = useMutation({
     mutationFn: (body: string) => api<BotTurn>('/bot/simulate', { method: 'POST', body: { phone: phone.trim(), text: body } }),
@@ -65,7 +65,7 @@ export default function BotSimulatorPage() {
     <RequirePermission permission="orders.read">
       <PageHeader title={t('cx.bot.title')} subtitle={t('cx.bot.subtitle')} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Card padded={false} className="flex min-h-[560px] flex-col overflow-hidden">
+        <Card padded={false} className="flex h-[calc(100dvh-220px)] min-h-[520px] flex-col overflow-hidden">
           <div className="flex flex-wrap items-end gap-3 border-b border-ink-100 p-4 dark:border-ink-800">
             <Field label={t('cx.bot.phone')} className="min-w-0 flex-1">
               {(id) => <Input id={id} type="tel" dir="ltr" inputMode="tel" value={phone} disabled={!canTalk} onChange={(e) => { setPhone(e.target.value); setMessages([]); setLast(null); setViewing(null); }} placeholder="01012345678" />}
@@ -78,7 +78,7 @@ export default function BotSimulatorPage() {
               <Button size="xs" variant="ghost" onClick={() => { setViewing(null); setMessages([]); }}>{t('action.close')}</Button>
             </div>
           )}
-          <div className="flex-1 space-y-2 overflow-y-auto bg-[#f3f1ea] p-4 dark:bg-ink-950" aria-live="polite">
+          <div ref={scroller} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-[#f3f1ea] p-4 dark:bg-ink-950" aria-live="polite">
             {viewing && history.isLoading ? (
               <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-2/3" />)}</div>
             ) : messages.length === 0 ? (
@@ -86,7 +86,6 @@ export default function BotSimulatorPage() {
             ) : (
               messages.map((m) => <Bubble key={m.id} m={m} />)
             )}
-            <div ref={endRef} />
           </div>
           {last && (
             <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 px-4 py-2 text-xs text-ink-500 dark:border-ink-800">

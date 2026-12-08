@@ -54,8 +54,8 @@ export function CustomerSettingsForm({ row }: { row: Row }) {
     m.mutate(patch);
   };
   const num = (k: NumKey, label: string, opts: { hint?: string; unit?: string } = {}) => (
-    <Field label={label} hint={opts.hint} error={errors[k]}>
-      {(id) => <Input id={id} type="number" dir="ltr" min={RANGES[k][0]} max={RANGES[k][1]} value={Number.isFinite(v[k]) ? v[k] : ''} onChange={(e) => set(k, Math.round(Number(e.target.value)))} invalid={!!errors[k]} trailing={opts.unit ? <span className="text-xs text-ink-500">{opts.unit}</span> : undefined} />}
+    <Field label={opts.unit ? `${label} (${opts.unit})` : label} hint={opts.hint} error={errors[k]}>
+      {(id) => <Input id={id} type="number" dir="ltr" min={RANGES[k][0]} max={RANGES[k][1]} value={Number.isFinite(v[k]) ? v[k] : ''} onChange={(e) => set(k, Math.round(Number(e.target.value)))} invalid={!!errors[k]} />}
     </Field>
   );
   const toggle = (k: BoolKey, label: ReactNode) => (

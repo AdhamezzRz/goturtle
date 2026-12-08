@@ -55,11 +55,11 @@ export default function BrandInsightsPage() {
     { key: 'returns', header: t('cx.ins.col.returns'), align: 'end', hideBelow: 'sm', cell: (r) => <span className="ltr tabular">{rate(r.returnRate)}</span> },
   ];
   const zoneCols: Column<BrandInsights['byZone'][number]>[] = [
-    { key: 'zone', header: t('cx.ins.byZone'), cell: (z) => <span className="font-medium">{locale === 'ar' ? z.nameAr || z.name : z.name}</span> },
+    { key: 'zone', header: t('cx.ins.col.area'), cell: (z) => <span className="font-medium">{locale === 'ar' ? z.nameAr || z.name : z.name}</span> },
     ...rateCols<BrandInsights['byZone'][number]>(),
   ];
   const productCols: Column<BrandInsights['byProduct'][number]>[] = [
-    { key: 'product', header: t('cx.ins.byProduct'), cell: (p) => <span className="line-clamp-2 font-medium">{p.product ?? <span className="text-ink-500">{t('cx.ins.noProduct')}</span>}</span> },
+    { key: 'product', header: t('cx.ins.col.product'), cell: (p) => <span className="line-clamp-2 font-medium">{p.product ?? <span className="text-ink-500">{t('cx.ins.noProduct')}</span>}</span> },
     ...rateCols<BrandInsights['byProduct'][number]>(),
   ];
 

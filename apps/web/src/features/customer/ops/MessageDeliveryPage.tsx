@@ -14,8 +14,9 @@ import type { DeliveryCounts, DeliveryStats, MessageChannel, OptOut } from '../t
 import '../i18n';
 
 type Tab = 'overview' | 'optOuts';
-const deliveryRate = (c: DeliveryCounts) => (c.sent + c.delivered + c.read + c.failed > 0 ? (c.delivered + c.read) / (c.sent + c.delivered + c.read + c.failed) : null);
-const sentOf = (c: DeliveryCounts) => c.sent + c.delivered + c.read + c.failed;
+/** Counts are cumulative: `sent` includes delivered messages, `delivered` includes read ones. */
+const deliveryRate = (c: DeliveryCounts) => (c.sent > 0 ? Math.min(1, c.delivered / c.sent) : null);
+const sentOf = (c: DeliveryCounts) => c.sent;
 
 /** Ops → Message delivery: WhatsApp / SMS delivery rates from provider receipts, fallbacks and opt-outs. */
 export default function MessageDeliveryPage() {
@@ -44,9 +45,9 @@ function Overview() {
   const channelLabel = (ch: MessageChannel) => t(`cx.msg.channel.${ch}`);
   const countCols = <T extends DeliveryCounts>(): Column<T>[] => [
     { key: 'sent', header: t('cx.msg.sent'), align: 'end', cell: (r) => <span className="ltr tabular">{num(sentOf(r))}</span> },
-    { key: 'delivered', header: t('cx.msg.delivered'), align: 'end', cell: (r) => <span className="ltr tabular">{num(r.delivered + r.read)}</span> },
+    { key: 'delivered', header: t('cx.msg.delivered'), align: 'end', cell: (r) => <span className="ltr tabular">{num(r.delivered)}</span> },
     { key: 'read', header: t('cx.msg.read'), align: 'end', hideBelow: 'md', cell: (r) => <span className="ltr tabular">{num(r.read)}</span> },
-    { key: 'failed', header: t('cx.msg.failed'), align: 'end', cell: (r) => <span className={r.failed ? 'ltr tabular font-semibold text-red-600 dark:text-red-400' : 'ltr tabular'}>{num(r.failed)}</span> },
+    { key: 'failed', header: t('cx.msg.failed'), align: 'end', hideBelow: 'sm', cell: (r) => <span className={r.failed ? 'ltr tabular font-semibold text-red-600 dark:text-red-400' : 'ltr tabular'}>{num(r.failed)}</span> },
     { key: 'fallbacks', header: t('cx.msg.fallbacks'), align: 'end', hideBelow: 'lg', cell: (r) => <span className="ltr tabular">{num(r.fallbacks)}</span> },
     { key: 'rate', header: t('cx.msg.deliveryRate'), align: 'end', cell: (r) => { const x = deliveryRate(r); return <span className="ltr tabular font-semibold">{x === null ? '—' : pct(x)}</span>; } },
   ];
@@ -68,7 +69,7 @@ function Overview() {
       {q.isError && <Card><ErrorState error={q.error} onRetry={() => q.refetch()} /></Card>}
       <StatGrid cols={4}>
         <Stat loading={q.isLoading} icon={<Send />} tone="sky" label={t('cx.msg.total')} value={c ? num(c.total) : '—'} hint={c && c.queued ? `${t('cx.msg.queued')}: ${num(c.queued)}` : undefined} />
-        <Stat loading={q.isLoading} icon={<CheckCheck />} label={t('cx.msg.deliveryRate')} value={rate === null ? '—' : pct(rate)} hint={c ? t('cx.msg.ofSent', { n: num(c.delivered + c.read), total: num(sentOf(c)) }) : undefined} />
+        <Stat loading={q.isLoading} icon={<CheckCheck />} label={t('cx.msg.deliveryRate')} value={rate === null ? '—' : pct(rate)} hint={c ? t('cx.msg.ofSent', { n: num(c.delivered), total: num(sentOf(c)) }) : undefined} />
         <Stat loading={q.isLoading} icon={<MailWarning />} tone="red" label={t('cx.msg.failed')} value={c ? num(c.failed) : '—'} hint={c ? `${t('cx.msg.fallbacks')}: ${num(c.fallbacks)}` : undefined} />
         <Stat loading={q.isLoading} icon={<BellOff />} tone="ink" label={t('cx.msg.suppressed')} value={c ? num(c.suppressed) : '—'} hint={d ? `${t('cx.msg.tab.optOuts')}: ${num(d.optOuts)}` : undefined} />
       </StatGrid>

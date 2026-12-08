@@ -43,7 +43,7 @@ export function OrderPreferencesPanel({ orderId }: { orderId: string }) {
   return (
     <Card>
       <CardHeader
-        title={<span className="inline-flex items-center gap-2"><ClipboardList className="h-4 w-4 text-turtle-600" />{t('cx.prefs.opsTitle')}</span>}
+        title={<span className="inline-flex items-center gap-2"><ClipboardList className="h-4 w-4 text-turtle-600" />{t('cx.prefs.title')}</span>}
         subtitle={has && v.source ? `${t(`cx.prefs.source.${v.source}`)}${v.updatedAt ? ` · ${t('cx.prefs.updated', { ago: ago(v.updatedAt) })}` : ''}` : undefined}
         actions={canRecord ? <Button size="xs" variant="outline" icon={<PhoneCall className="h-3.5 w-3.5" />} onClick={() => { setErrors({}); setDraft({ ...EMPTY_PREFS, ...(v.preferences ?? {}) }); }}>{t('cx.prefs.opsRecord')}</Button> : undefined}
       />

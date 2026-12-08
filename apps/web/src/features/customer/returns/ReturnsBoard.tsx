@@ -119,7 +119,7 @@ function ReturnDrawer({ row, onClose, canDecide, orderLink }: { row: ReturnRow |
                 { label: t('cx.returns.order'), value: <div><Link to={orderLink} className="font-mono text-sm font-semibold text-turtle-700 hover:underline dark:text-turtle-400"><Ltr>{r.trackingNumber}</Ltr></Link>{r.deliveredAt && <p className="text-xs text-ink-500">{t('cx.returns.deliveredOn', { date: dateOnly(r.deliveredAt) })}</p>}</div> },
                 { label: t('cx.returns.col.reason'), value: t(`cx.ret.reason.${r.reason}`) },
                 { label: t('cx.returns.col.fee'), value: <span><Ltr className="tabular-nums">{money(r.feeCents)}</Ltr> · {t(`cx.ret.payer.${r.feePayer}`)}</span> },
-                ...(r.packageDescription ? [{ label: t('cx.ins.byProduct'), value: r.packageDescription, full: true }] : []),
+                ...(r.packageDescription ? [{ label: t('cx.returns.item'), value: r.packageDescription, full: true }] : []),
               ]}
             />
             {r.note && (
