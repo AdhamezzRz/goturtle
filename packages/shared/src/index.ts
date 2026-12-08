@@ -10,3 +10,4 @@ export * from './risk';
 export * from './gamification';
 export * from './permissions';
 export * from './events';
+export * from './money2'; // v1.2 money

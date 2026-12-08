@@ -114,6 +114,79 @@ export interface PlatformSettings {
   routingProvider: 'haversine' | 'osrm' | 'google';
 }
 
+/** v1.2 money: hero cash-outs & advances, peak surcharges, time slots, ETA e-invoicing, gateway mode. */
+export interface Money2Settings {
+  cashoutEnabled: boolean;
+  /** INSTANT = approved and sent to the payout provider at once; BATCH = waits for Ops and the daily export. */
+  cashoutMode: 'INSTANT' | 'BATCH';
+  /** Payout provider adapter (manual = Ops pays from the bank / wallet portal; console = sandbox that pays instantly). */
+  cashoutProvider: 'manual' | 'console';
+  cashoutMinCents: number;
+  cashoutFeeFlatCents: number;
+  cashoutFeeBp: number;
+  /** Most a hero can request per Cairo day (0 = no limit). */
+  cashoutDailyLimitCents: number;
+  /** Earnings become available this many hours after they are posted. */
+  cashoutHoldHours: number;
+  advanceEnabled: boolean;
+  /** Advance limit = this % of the earnings of the last `advanceLookbackDays` days … */
+  advanceMultiplierPct: number;
+  /** … capped at this amount. */
+  advanceMaxCents: number;
+  advanceMinCents: number;
+  advanceLookbackDays: number;
+  /** A hero is eligible after this many days since joining … */
+  advanceMinTenureDays: number;
+  /** … and this many delivered parcels. */
+  advanceMinDeliveries: number;
+  /** Share of every future delivery earning deducted until the advance is repaid. */
+  advanceRepaymentPct: number;
+  surchargesEnabled: boolean;
+  surchargeStacking: 'STACK' | 'HIGHEST' | 'FIRST';
+  /** Cap on the total surcharge of one order (0 = none). */
+  surchargeCapCents: number;
+  /** Cap as basis points of the base shipping fee (0 = none). */
+  surchargeCapBp: number;
+  /** Default share of the surcharge paid to the delivering hero as a bonus (bp). */
+  surchargeHeroShareBp: number;
+  slotsEnabled: boolean;
+  /** How many days ahead a slot can be booked. */
+  slotDaysAhead: number;
+  /** A slot can be booked or changed until this many minutes before it starts. */
+  slotCutoffMinutes: number;
+  /** How many times the recipient may change the slot from the tracking page. */
+  slotCustomerMaxChanges: number;
+  /** Let recipients choose slots that carry a price (the fee follows the order's fee payer). */
+  slotCustomerPaidSlots: boolean;
+  /** Minutes before / after the window still counted as on time. */
+  slotGraceMinutes: number;
+  etaEnabled: boolean;
+  /** Create the e-invoice automatically when a settlement is paid. */
+  etaAutoIssue: boolean;
+  etaIssuerTaxId: string;
+  etaIssuerName: string;
+  etaActivityCode: string;
+  etaBranchId: string;
+  etaBranchGovernate: string;
+  etaBranchCity: string;
+  etaBranchStreet: string;
+  etaBranchBuilding: string;
+  etaDocumentVersion: '1.0' | '0.9';
+  /** Item codes per fee line: { key, codeType: EGS | GS1, code, description, unitType }. */
+  etaItemCodes: EtaItemCode[];
+  /** Paymob keys in use: test keys never move real money. */
+  paymobMode: 'test' | 'live';
+  paymobReconEnabled: boolean;
+}
+
+export interface EtaItemCode {
+  key: string;
+  codeType: 'EGS' | 'GS1';
+  code: string;
+  description: string;
+  unitType: string;
+}
+
 export interface SettingsMap {
   company: CompanySettings;
   notifications: NotificationSettings;
@@ -122,6 +195,7 @@ export interface SettingsMap {
   integrity: IntegritySettings;
   finance: FinanceSettings;
   platform: PlatformSettings;
+  money2: Money2Settings; // v1.2 money
 }
 export type SettingKey = keyof SettingsMap;
 
@@ -284,7 +358,109 @@ export const SETTINGS: { [K in SettingKey]: SettingDefinition<SettingsMap[K]> } 
       routingProvider: { type: 'enum', values: ['haversine', 'osrm', 'google'] },
     },
   },
+  // v1.2 money
+  money2: {
+    description: 'Hero cash-outs and advances, peak-day surcharges, delivery time slots, ETA e-invoicing and the payment gateway mode',
+    defaults: {
+      cashoutEnabled: true,
+      cashoutMode: 'BATCH',
+      cashoutProvider: 'manual',
+      cashoutMinCents: 5_000,
+      cashoutFeeFlatCents: 0,
+      cashoutFeeBp: 0,
+      cashoutDailyLimitCents: 300_000,
+      cashoutHoldHours: 24,
+      advanceEnabled: true,
+      advanceMultiplierPct: 50,
+      advanceMaxCents: 200_000,
+      advanceMinCents: 10_000,
+      advanceLookbackDays: 30,
+      advanceMinTenureDays: 30,
+      advanceMinDeliveries: 50,
+      advanceRepaymentPct: 25,
+      surchargesEnabled: true,
+      surchargeStacking: 'STACK',
+      surchargeCapCents: 0,
+      surchargeCapBp: 0,
+      surchargeHeroShareBp: 0,
+      slotsEnabled: true,
+      slotDaysAhead: 7,
+      slotCutoffMinutes: 120,
+      slotCustomerMaxChanges: 2,
+      slotCustomerPaidSlots: false,
+      slotGraceMinutes: 15,
+      etaEnabled: false,
+      etaAutoIssue: false,
+      etaIssuerTaxId: '',
+      etaIssuerName: '',
+      etaActivityCode: '',
+      etaBranchId: '0',
+      etaBranchGovernate: 'Cairo',
+      etaBranchCity: '',
+      etaBranchStreet: '',
+      etaBranchBuilding: '',
+      etaDocumentVersion: '1.0',
+      etaItemCodes: [],
+      paymobMode: 'test',
+      paymobReconEnabled: true,
+    },
+    fields: {
+      cashoutEnabled: { type: 'boolean' },
+      cashoutMode: { type: 'enum', values: ['INSTANT', 'BATCH'] },
+      cashoutProvider: { type: 'enum', values: ['manual', 'console'] },
+      cashoutMinCents: { type: 'int', min: 100, max: 100_000_000 },
+      cashoutFeeFlatCents: { type: 'int', min: 0, max: 1_000_000 },
+      cashoutFeeBp: { type: 'int', min: 0, max: 2000 },
+      cashoutDailyLimitCents: { type: 'int', min: 0, max: 1_000_000_000 },
+      cashoutHoldHours: { type: 'int', min: 0, max: 720 },
+      advanceEnabled: { type: 'boolean' },
+      advanceMultiplierPct: { type: 'int', min: 0, max: 300 },
+      advanceMaxCents: { type: 'int', min: 0, max: 100_000_000 },
+      advanceMinCents: { type: 'int', min: 100, max: 100_000_000 },
+      advanceLookbackDays: { type: 'int', min: 1, max: 180 },
+      advanceMinTenureDays: { type: 'int', min: 0, max: 3650 },
+      advanceMinDeliveries: { type: 'int', min: 0, max: 100_000 },
+      advanceRepaymentPct: { type: 'int', min: 1, max: 100 },
+      surchargesEnabled: { type: 'boolean' },
+      surchargeStacking: { type: 'enum', values: ['STACK', 'HIGHEST', 'FIRST'] },
+      surchargeCapCents: { type: 'int', min: 0, max: 10_000_000 },
+      surchargeCapBp: { type: 'int', min: 0, max: 50_000 },
+      surchargeHeroShareBp: { type: 'int', min: 0, max: 10_000 },
+      slotsEnabled: { type: 'boolean' },
+      slotDaysAhead: { type: 'int', min: 1, max: 30 },
+      slotCutoffMinutes: { type: 'int', min: 0, max: 2880 },
+      slotCustomerMaxChanges: { type: 'int', min: 0, max: 10 },
+      slotCustomerPaidSlots: { type: 'boolean' },
+      slotGraceMinutes: { type: 'int', min: 0, max: 180 },
+      etaEnabled: { type: 'boolean' },
+      etaAutoIssue: { type: 'boolean' },
+      etaIssuerTaxId: { type: 'string', max: 20, pattern: /^[0-9]{9}$/ },
+      etaIssuerName: { type: 'string', max: 200 },
+      etaActivityCode: { type: 'string', max: 10, pattern: /^[0-9]{4}$/ },
+      etaBranchId: { type: 'string', max: 10, pattern: /^[0-9]{1,10}$/ },
+      etaBranchGovernate: { type: 'string', max: 100 },
+      etaBranchCity: { type: 'string', max: 100 },
+      etaBranchStreet: { type: 'string', max: 200 },
+      etaBranchBuilding: { type: 'string', max: 50 },
+      etaDocumentVersion: { type: 'enum', values: ['1.0', '0.9'] },
+      etaItemCodes: { type: 'list', max: 20, item: checkEtaItemCode },
+      paymobMode: { type: 'enum', values: ['test', 'live'] },
+      paymobReconEnabled: { type: 'boolean' },
+    },
+  },
 };
+
+// v1.2 money
+function checkEtaItemCode(v: unknown): string | null {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return 'Each item code must be an object';
+  const e = v as Record<string, unknown>;
+  if (typeof e.key !== 'string' || !/^[a-z_]{2,30}$/.test(e.key)) return 'key must be a fee line key (shipping, cod, return, surcharge, slot, weight, other)';
+  if (e.codeType !== 'EGS' && e.codeType !== 'GS1') return 'codeType must be EGS or GS1';
+  if (typeof e.code !== 'string' || !e.code.trim() || e.code.length > 60) return 'Item code is required (max 60 characters)';
+  if (typeof e.description !== 'string' || !e.description.trim() || e.description.length > 200) return 'Description is required (max 200 characters)';
+  if (typeof e.unitType !== 'string' || !/^[A-Z0-9]{2,5}$/.test(e.unitType)) return 'unitType must be an ETA unit code such as EA';
+  return Object.keys(e).some((k) => !['key', 'codeType', 'code', 'description', 'unitType'].includes(k)) ? 'Unknown item code field' : null;
+}
 
 function checkForecastEvent(v: unknown): string | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return 'Each event must be an object';
