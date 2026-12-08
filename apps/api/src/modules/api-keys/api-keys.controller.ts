@@ -4,7 +4,7 @@ import { Access, CurrentPrincipal, RequestMeta, type RequestMetaInfo } from '../
 import type { Principal } from '../../common/principal';
 import { requireBrandOwner } from '../users/access';
 import { ApiKeysService } from './api-keys.service';
-import { ApiKeysQueryDto, CreateApiKeyDto } from './api-keys.dto';
+import { ApiKeysQueryDto, CreateApiKeyDto, RotateApiKeyDto } from './api-keys.dto';
 
 @ApiTags('API keys')
 @ApiBearerAuth()
@@ -17,6 +17,23 @@ export class ApiKeysController {
   @ApiOperation({ summary: 'Scopes an API key can be granted' })
   scopes() {
     return this.keys.scopes();
+  }
+
+  // v1.2 security
+  @Access({ actors: ['staff', 'brand'], permissions: ['integrations.manage'] })
+  @Get('rotation-due')
+  @ApiOperation({ summary: 'Keys that have not been rotated for longer than the security policy allows (brand: own; staff: all)' })
+  rotationDue(@CurrentPrincipal() p: Principal) {
+    return this.keys.rotationDue(p);
+  }
+
+  // v1.2 security
+  @Access({ actors: ['brand'], permissions: ['integrations.manage'] })
+  @Post(':id/rotate')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Brand owner: replace a key. The new raw key is returned ONCE; the old one keeps working for the overlap window.' })
+  rotate(@Param('id') id: string, @CurrentPrincipal() p: Principal, @Body() dto: RotateApiKeyDto, @RequestMeta() meta: RequestMetaInfo) {
+    return this.keys.rotate(requireBrandOwner(p).brandId, id, dto, p, meta);
   }
 
   @Access({ actors: ['staff', 'brand'], permissions: ['integrations.manage'] })

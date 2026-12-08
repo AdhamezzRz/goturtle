@@ -11,6 +11,7 @@ import { Avatar, Badge, Button, ConfirmDialog, Field, Input, PageHeader, Select 
 import { InfoRow, Section, UploadButton, useHubName, type Errors } from '@/portals/ops/components/opsb';
 import './i18n';
 import { PushToggle } from '@/features/intake/push/PushToggle';
+import { AccountSecurity } from '@/features/security/account/AccountSecurity'; // v1.2 security
 
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/;
 
@@ -26,6 +27,7 @@ export default function ProfilePage() {
         <div className="space-y-5">
           <ProfileForm />
           <PasswordForm />
+          <AccountSecurity />
         </div>
         <div className="space-y-5">
           <Section title={t('ops.account.profile.role')}>

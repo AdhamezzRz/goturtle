@@ -5,7 +5,8 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, Phone, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { portalHome, useAuth } from '@/lib/auth';
-import { errorMessage, registerDictionary, useI18n } from '@/i18n';
+import { registerDictionary, useI18n } from '@/i18n';
+import { signInErrorMessage, TwoStepLoginStep, useSecureSignIn, type SignInResult } from '@/features/security/login/TwoStepLogin'; // v1.2 security
 
 registerDictionary({
   'login.pitch': { en: 'Ops · Brands · Heroes · Customers — one platform for every parcel in Cairo.', ar: 'العمليات · التجار · المناديب · العملاء — منصة واحدة لكل شحنة في القاهرة.' },
@@ -27,7 +28,9 @@ const DEMO = [
 
 export default function LoginPage() {
   const { t, dir } = useI18n();
-  const { me, signIn } = useAuth();
+  const { me } = useAuth();
+  const { signIn } = useSecureSignIn(); // v1.2 security: password step may return a two-step challenge
+  const [challenge, setChallenge] = useState<SignInResult['challenge']>(undefined);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [identifier, setIdentifier] = useState('');
@@ -37,15 +40,22 @@ export default function LoginPage() {
 
   if (me) return <Navigate to={params.get('next') || portalHome(me.portal)} replace />;
 
+  const go = (user: { portal: Parameters<typeof portalHome>[0] }) => {
+    const next = params.get('next');
+    navigate(next && next.startsWith(`/${user.portal}`) ? next : portalHome(user.portal), { replace: true });
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const user = await signIn(identifier, password);
-      const next = params.get('next');
-      navigate(next && next.startsWith(`/${user.portal}`) ? next : portalHome(user.portal), { replace: true });
+      const res = await signIn(identifier, password);
+      if (res.challenge) {
+        setPassword('');
+        setChallenge(res.challenge);
+      } else go(res.user);
     } catch (err) {
-      toast.error(errorMessage(err));
+      toast.error(signInErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -80,6 +90,7 @@ export default function LoginPage() {
         </div>
         <div className="flex flex-1 items-center justify-center px-5 pb-12">
           <div className="w-full max-w-sm">
+            {challenge ? <TwoStepLoginStep challenge={challenge} onSignedIn={go} onBack={() => setChallenge(undefined)} /> : <>
             <h1 className="font-display text-3xl font-bold">{t('auth.title')}</h1>
             <p className="mt-2 text-ink-500">{t('auth.subtitle')}</p>
             <form onSubmit={submit} className="mt-8 space-y-4">
@@ -110,6 +121,7 @@ export default function LoginPage() {
                 </div>
               </Card>
             )}
+            </>}
           </div>
         </div>
       </div>

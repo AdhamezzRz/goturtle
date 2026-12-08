@@ -13,6 +13,10 @@ import { randomToken, sha256 } from '../../common/crypto';
 import { newId } from '../../db/columns';
 import type { AccessTokenPayload, CustomerTokenPayload } from './auth.guard';
 import type { RequestMetaInfo } from '../../common/decorators';
+// v1.2 security
+import { LoginProtectionService } from '../security/login-protection.service';
+import { SessionsService } from '../security/sessions.service';
+import { TwoFactorService } from '../security/two-factor.service';
 
 export const BCRYPT_ROUNDS = 10;
 export const hashPassword = (plain: string) => bcrypt.hash(plain, BCRYPT_ROUNDS);
@@ -26,6 +30,10 @@ export class AuthService {
     @InjectDb() private readonly db: Db,
     private readonly jwt: JwtService,
     private readonly otp: OtpService,
+    // v1.2 security
+    private readonly protection: LoginProtectionService,
+    private readonly sessions: SessionsService,
+    private readonly twoFactor: TwoFactorService,
   ) {}
 
   async login(identifier: string, password: string, meta: RequestMetaInfo) {
@@ -37,13 +45,33 @@ export class AuthService {
       .where(phone ? eq(users.phone, phone) : eq(users.email, id.toLowerCase()))
       .limit(1);
 
+    // v1.2 security: lockout (per account and per IP)
+    const account = this.protection.account(user, phone ?? id);
+    await this.protection.assertAllowed(account, meta);
     const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-    if (!user || !ok) throw new DomainError('INVALID_CREDENTIALS', 'Wrong phone/email or password', HttpStatus.UNAUTHORIZED);
+    if (!user || !ok) {
+      const { attemptsLeft } = await this.protection.recordFailure(account, meta, user ? 'BAD_PASSWORD' : 'UNKNOWN_ACCOUNT');
+      throw new DomainError('INVALID_CREDENTIALS', 'Wrong phone/email or password', HttpStatus.UNAUTHORIZED, attemptsLeft !== null && attemptsLeft <= 2 ? { attemptsLeft } : undefined);
+    }
     if (user.status !== 'ACTIVE') throw new DomainError('ACCOUNT_DISABLED', 'Your account is not active. Contact GoTurtle support.', HttpStatus.FORBIDDEN);
 
     await this.assertLinkedAccountActive(user);
+    // v1.2 security: accounts with two-step login get a challenge instead of a session
+    const challenge = await this.twoFactor.challengeFor(user);
+    if (challenge) return challenge;
+    return this.completeLogin(user.id, meta);
+  }
+
+  /** v1.2 security: opens the session once every sign-in step has passed. */
+  async completeLogin(userId: string, meta: RequestMetaInfo, opts: { twoFactor?: boolean } = {}) {
+    const [user] = await this.db.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (!user || user.status !== 'ACTIVE') throw new DomainError('ACCOUNT_DISABLED', 'Your account is not active. Contact GoTurtle support.', HttpStatus.FORBIDDEN);
+    await this.assertLinkedAccountActive(user);
     await this.db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
-    const tokens = await this.issueTokens(user.id, user.role, newId(), meta);
+    const sessionId = newId();
+    const tokens = await this.issueTokens(user.id, user.role, sessionId, meta);
+    await this.sessions.start(user, sessionId, meta, opts);
+    await this.protection.recordSuccess(this.protection.account(user, user.phone), meta);
     return { ...tokens, user: await this.profile(user.id) };
   }
 
@@ -62,7 +90,7 @@ export class AuthService {
   }
 
   private async issueTokens(userId: string, role: string, family: string, meta: RequestMetaInfo) {
-    const accessToken = await this.jwt.signAsync({ sub: userId, typ: 'access', role } satisfies AccessTokenPayload, {
+    const accessToken = await this.jwt.signAsync({ sub: userId, typ: 'access', role, sid: family } satisfies AccessTokenPayload, {
       secret: config.jwt.accessSecret,
       expiresIn: config.jwt.accessTtl as never,
     });
@@ -93,6 +121,12 @@ export class AuthService {
     const [user] = await this.db.select().from(users).where(eq(users.id, row.userId)).limit(1);
     if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException('Account is not active');
     await this.assertLinkedAccountActive(user);
+    // v1.2 security: the session must still be open and must have passed the second step when one is needed
+    const session = await this.sessions.touch(row.family, user.id, meta);
+    if (await this.twoFactor.sessionNeedsStepUp(user, session)) {
+      await this.sessions.end(row.family, 'STEP_UP');
+      throw new UnauthorizedException('Two-step login is required — please sign in again');
+    }
 
     await this.db.update(refreshTokens).set({ revokedAt: new Date() }).where(eq(refreshTokens.id, row.id));
     return this.issueTokens(user.id, user.role, row.family, meta);
@@ -101,11 +135,13 @@ export class AuthService {
   async logout(refreshToken: string) {
     const [row] = await this.db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, sha256(refreshToken))).limit(1);
     if (row) await this.db.update(refreshTokens).set({ revokedAt: new Date() }).where(and(eq(refreshTokens.family, row.family), isNull(refreshTokens.revokedAt)));
+    if (row) await this.sessions.end(row.family); // v1.2 security
     return { ok: true };
   }
 
   async logoutAll(userId: string) {
     await this.db.update(refreshTokens).set({ revokedAt: new Date() }).where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)));
+    await this.sessions.endAllForUser(userId, 'LOGOUT_ALL'); // v1.2 security
     return { ok: true };
   }
 
@@ -215,6 +251,7 @@ export class AuthService {
     if (!u) throw new DomainError('NOT_FOUND', 'Account not found', HttpStatus.NOT_FOUND);
     await this.db.update(users).set({ passwordHash: await hashPassword(newPassword) }).where(eq(users.id, u.id));
     await this.logoutAll(u.id);
+    await this.protection.clearAccount(u.id); // v1.2 security: a reset lifts the sign-in lock
     return { ok: true };
   }
 }

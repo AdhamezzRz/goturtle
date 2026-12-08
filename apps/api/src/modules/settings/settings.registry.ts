@@ -142,6 +142,35 @@ export interface PlatformSettings {
   routingProvider: 'haversine' | 'osrm' | 'google';
 }
 
+// v1.2 security
+export interface SecuritySettings {
+  /** Staff must set up two-step login before they can sign in. */
+  twoFactorRequiredForStaff: boolean;
+  /** Failed sign-ins on one account before it is locked (0 = never lock). */
+  lockoutThreshold: number;
+  /** Failures are counted inside this many minutes. */
+  lockoutWindowMinutes: number;
+  /** First lock length; every repeated lock doubles it (capped at 24 hours). */
+  lockoutMinutes: number;
+  /** Failed sign-ins from one IP address before the address is locked (0 = off). */
+  ipLockoutThreshold: number;
+  /** Tell users (in-app + e-mail) when their account signs in on a device it has not used before. */
+  newDeviceAlerts: boolean;
+  /** API keys older than this many days are listed as due for rotation. */
+  apiKeyRotationDays: number;
+  /** Hours the old key keeps working after a rotation. */
+  apiKeyOverlapHours: number;
+  backupEnabled: boolean;
+  /** Cairo hour (0–23) after which the daily backup starts. */
+  backupHour: number;
+  backupRetentionDays: number;
+  /** Alert admins when one error repeats this many times inside the window (0 = only alert on new errors). */
+  errorAlertThreshold: number;
+  errorAlertWindowMinutes: number;
+  /** Count periods with no health sample (app stopped) as downtime on the status page. */
+  statusGapsAsDowntime: boolean;
+}
+
 export interface SettingsMap {
   customer: CustomerSettings; // v1.2 customer
   company: CompanySettings;
@@ -151,6 +180,7 @@ export interface SettingsMap {
   integrity: IntegritySettings;
   finance: FinanceSettings;
   platform: PlatformSettings;
+  security: SecuritySettings; // v1.2 security
 }
 export type SettingKey = keyof SettingsMap;
 
@@ -345,6 +375,42 @@ export const SETTINGS: { [K in SettingKey]: SettingDefinition<SettingsMap[K]> } 
       forecastEvents: { type: 'list', max: 50, item: checkForecastEvent },
       partnerFeeCents: { type: 'int', min: 0, max: 1_000_000 },
       routingProvider: { type: 'enum', values: ['haversine', 'osrm', 'google'] },
+    },
+  },
+  // v1.2 security
+  security: {
+    description: 'Two-step login, sign-in lockout, API key rotation, daily backups, error alerts and the public status page',
+    defaults: {
+      twoFactorRequiredForStaff: false,
+      lockoutThreshold: 5,
+      lockoutWindowMinutes: 15,
+      lockoutMinutes: 15,
+      ipLockoutThreshold: 30,
+      newDeviceAlerts: true,
+      apiKeyRotationDays: 90,
+      apiKeyOverlapHours: 24,
+      backupEnabled: true,
+      backupHour: 3,
+      backupRetentionDays: 14,
+      errorAlertThreshold: 10,
+      errorAlertWindowMinutes: 10,
+      statusGapsAsDowntime: true,
+    },
+    fields: {
+      twoFactorRequiredForStaff: { type: 'boolean' },
+      lockoutThreshold: { type: 'int', min: 0, max: 50 },
+      lockoutWindowMinutes: { type: 'int', min: 1, max: 1440 },
+      lockoutMinutes: { type: 'int', min: 1, max: 1440 },
+      ipLockoutThreshold: { type: 'int', min: 0, max: 1000 },
+      newDeviceAlerts: { type: 'boolean' },
+      apiKeyRotationDays: { type: 'int', min: 7, max: 730 },
+      apiKeyOverlapHours: { type: 'int', min: 0, max: 720 },
+      backupEnabled: { type: 'boolean' },
+      backupHour: { type: 'int', min: 0, max: 23 },
+      backupRetentionDays: { type: 'int', min: 1, max: 365 },
+      errorAlertThreshold: { type: 'int', min: 0, max: 10_000 },
+      errorAlertWindowMinutes: { type: 'int', min: 1, max: 1440 },
+      statusGapsAsDowntime: { type: 'boolean' },
     },
   },
 };

@@ -24,6 +24,13 @@
       "breakpoints": true
     },
     {
+      "idx": 3,
+      "version": "5",
+      "when": 1795000003000,
+      "tag": "0003_v1_2_security",
+      "breakpoints": true
+    },
+    {
       "idx": 5,
       "version": "5",
       "when": 1795000005000,

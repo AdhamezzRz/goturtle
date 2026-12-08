@@ -42,6 +42,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { MarketModule } from './modules/market/market.module'; // v1.2 market
+import { SecurityModule } from './modules/security/security.module'; // v1.2 security
 
 @Module({
   imports: [
@@ -86,6 +87,7 @@ import { MarketModule } from './modules/market/market.module'; // v1.2 market
     PushModule,
     CustomerExperienceModule, // v1.2 customer
     MarketModule, // v1.2 market
+    SecurityModule, // v1.2 security
   ],
   providers: [
     BootstrapService,

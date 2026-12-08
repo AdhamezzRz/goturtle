@@ -11,6 +11,7 @@ import { Avatar, Badge, Button, Card, ConfirmDialog, Field, Input } from '@/comp
 import { Ltr, SectionTitle, Segmented } from '../components/common';
 import './i18n';
 import { PushToggle } from '@/features/intake/push/PushToggle';
+import { AccountSecurity } from '@/features/security/account/AccountSecurity'; // v1.2 security
 
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/;
 
@@ -129,6 +130,8 @@ export default function ProfilePage() {
           <div className="flex justify-end sm:col-span-2"><Button type="submit" loading={change.isPending}>{t('brand.profile.update')}</Button></div>
         </form>
       </Card>
+
+      <AccountSecurity />
 
       <Card>
         <SectionTitle icon={<MonitorSmartphone />} title={t('brand.profile.sessions')} subtitle={t('brand.profile.sessionsHint')} />

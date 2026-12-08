@@ -18,6 +18,7 @@ import { CodeBlock, LangTabs, SecretBox, snippets } from '../components/devtools
 import type { ApiKey, Integration, WebhookDelivery, WebhookEndpoint } from '../components/types';
 import './i18n';
 import { MarketplaceConnectors } from '@/features/intake/connectors/MarketplaceConnectors';
+import { KeyRotationCard } from '@/features/security/brand/KeyRotationCard'; // v1.2 security
 
 type Tab = 'keys' | 'webhooks' | 'stores' | 'marketplaces' | 'docs';
 
@@ -85,6 +86,7 @@ function ApiKeys() {
           <Switch checked={showRevoked} onChange={setShowRevoked} label={t('brand.dev.showRevoked')} />
         </div>
       </Card>
+      <KeyRotationCard />
       <DataTable
         columns={columns}
         rows={q.data?.data}

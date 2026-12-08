@@ -11,11 +11,14 @@ import { InjectDb } from '../../core/database.module';
 import type { Db } from '../../db/client';
 import { apiKeys, brands, couriers, users } from '../../db/schema';
 import { sha256 } from '../../common/crypto';
+import { SessionsService } from '../security/sessions.service'; // v1.2 security
 
 export interface AccessTokenPayload {
   sub: string;
   typ: 'access';
   role: string;
+  /** v1.2 security: session id (refresh-token family). */
+  sid?: string;
 }
 
 export interface CustomerTokenPayload {
@@ -41,6 +44,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
     @InjectDb() private readonly db: Db,
+    private readonly sessions: SessionsService, // v1.2 security
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -97,6 +101,11 @@ export class AuthGuard implements CanActivate {
       };
     }
     if (payload.typ !== 'access') throw new UnauthorizedException('Invalid token type');
+    // v1.2 security: a signed-out session stops working now, not when the access token expires
+    if (payload.sid) {
+      if (!(await this.sessions.isActive(payload.sid))) throw new UnauthorizedException('This session was signed out — please sign in again');
+      (req as Request & { sessionId?: string }).sessionId = payload.sid;
+    }
     const principal = await this.loadUser(payload.sub);
     if (!principal) throw new UnauthorizedException('Account is not active');
     return principal;
@@ -153,6 +162,8 @@ export class AuthGuard implements CanActivate {
       .where(eq(apiKeys.keyHash, sha256(raw)))
       .limit(1);
     if (!row || row.key.revokedAt) throw new UnauthorizedException('Invalid API key');
+    // v1.2 security: expiry dates and rotation overlap windows
+    if (row.key.expiresAt && row.key.expiresAt.getTime() <= Date.now()) throw new UnauthorizedException('API key expired');
     if (row.brandStatus !== 'ACTIVE') throw new ForbiddenException('Brand account is not active');
 
     // Touch lastUsedAt at most once a minute.

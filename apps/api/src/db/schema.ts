@@ -20,7 +20,7 @@ import {
   CollectionMethod, CollectionStatus, ConfirmationStatus, InboundIntent, WeightDisputeStatus,
 } from '@goturtle/shared';
 import {
-  boolean, date, double, index, int, mysqlEnum, mysqlTable, primaryKey, text, uniqueIndex, varchar,
+  bigint, boolean, date, double, index, int, mysqlEnum, mysqlTable, primaryKey, text, uniqueIndex, varchar,
   type AnyMySqlColumn,
 } from 'drizzle-orm/mysql-core';
 import { cents, createdAt, id, jsonOf, ref, ts, updatedAt } from './columns';
@@ -77,6 +77,8 @@ export const apiKeys = mysqlTable(
     scopes: jsonOf<string[]>().notNull(),
     lastUsedAt: ts(),
     revokedAt: ts(),
+    expiresAt: ts(), // v1.2 security: optional expiry; set on the old key during a rotation overlap
+    rotatedFromId: ref(), // v1.2 security: the key this one replaced
     createdById: ref(),
     createdAt: createdAt(),
   },
@@ -1353,4 +1355,191 @@ export const marketLaunchTasks = mysqlTable(
     updatedAt: updatedAt(),
   },
   (t) => [index('mtask_study_idx').on(t.studyId, t.phase, t.sort)],
+);
+
+// ---------------------------------------------------------------------------
+//  v1.2 security — two-step login, sessions, login protection, backups, error alerts, status page
+// ---------------------------------------------------------------------------
+
+/** TOTP second step. One row per user; `enabledAt` is null while enrolment is pending. */
+export const userTwoFactor = mysqlTable('user_two_factor', {
+  userId: ref().primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  secret: varchar({ length: 300 }).notNull(), // AES-256-GCM encrypted base32 secret
+  enabledAt: ts(),
+  recoveryCodes: jsonOf<string[]>().notNull(), // sha256 of each unused one-time code
+  lastStep: int().notNull().default(0), // last accepted 30 s time step (a code cannot be replayed)
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** One row per signed-in device. `id` is the refresh-token family, carried in the access token as `sid`. */
+export const authSessions = mysqlTable(
+  'auth_sessions',
+  {
+    id: id(),
+    userId: ref().notNull().references(() => users.id, { onDelete: 'cascade' }),
+    deviceHash: varchar({ length: 64 }).notNull(), // sha256(browser | os | device type)
+    device: varchar({ length: 40 }),
+    browser: varchar({ length: 60 }),
+    os: varchar({ length: 60 }),
+    userAgent: varchar({ length: 300 }),
+    ip: varchar({ length: 64 }),
+    lastIp: varchar({ length: 64 }),
+    twoFactor: boolean().notNull().default(false), // the session passed the second step
+    lastUsedAt: ts().notNull(),
+    expiresAt: ts().notNull(),
+    revokedAt: ts(),
+    revokedReason: varchar({ length: 30 }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('auth_sessions_user_idx').on(t.userId, t.revokedAt), index('auth_sessions_device_idx').on(t.userId, t.deviceHash)],
+);
+
+/** Sign-in history used by the lockout screens (pruned after 30 days). */
+export const loginAttempts = mysqlTable(
+  'login_attempts',
+  {
+    id: id(),
+    identifier: varchar({ length: 191 }).notNull(),
+    userId: ref(),
+    ip: varchar({ length: 64 }),
+    userAgent: varchar({ length: 300 }),
+    success: boolean().notNull().default(false),
+    reason: varchar({ length: 30 }), // BAD_PASSWORD | UNKNOWN_ACCOUNT | BAD_CODE | LOCKED
+    createdAt: createdAt(),
+  },
+  (t) => [index('login_attempts_time_idx').on(t.createdAt), index('login_attempts_user_idx').on(t.userId, t.createdAt)],
+);
+
+/** Failure counters and progressive locks, per account and per IP address. */
+export const loginLocks = mysqlTable(
+  'login_locks',
+  {
+    id: id(),
+    scope: varchar({ length: 10 }).$type<'ACCOUNT' | 'IP'>().notNull(),
+    subject: varchar({ length: 191 }).notNull(), // user id, normalised identifier (unknown accounts) or IP
+    label: varchar({ length: 191 }), // what the admin screen shows
+    userId: ref(),
+    failures: int().notNull().default(0),
+    windowStartedAt: ts().notNull(),
+    level: int().notNull().default(0), // each lock in a row doubles the next one
+    lockedUntil: ts(),
+    lastFailureAt: ts(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('login_locks_uq').on(t.scope, t.subject), index('login_locks_until_idx').on(t.lockedUntil)],
+);
+
+/** Logical database dumps written to UPLOAD_DIR/backups. */
+export const backups = mysqlTable(
+  'backups',
+  {
+    id: id(),
+    fileName: varchar({ length: 120 }).notNull().unique(),
+    kind: varchar({ length: 20 }).$type<'SCHEDULED' | 'MANUAL' | 'PRE_RESTORE' | 'FOUND'>().notNull(),
+    status: varchar({ length: 20 }).$type<'RUNNING' | 'COMPLETED' | 'FAILED'>().notNull().default('RUNNING'),
+    day: date({ mode: 'string' }), // Cairo day of a scheduled backup (one per day)
+    sizeBytes: bigint({ mode: 'number' }).notNull().default(0),
+    checksum: varchar({ length: 64 }), // sha256 of the finished file
+    tables: jsonOf<string[]>(),
+    tablesDone: int().notNull().default(0),
+    rowsTotal: bigint({ mode: 'number' }).notNull().default(0),
+    cursor: jsonOf<{ table: number; after: string[] | null; offset: number } | null>(),
+    slices: int().notNull().default(0), // job ticks it took (1 = one consistent snapshot)
+    appVersion: varchar({ length: 20 }),
+    schemaVersion: varchar({ length: 80 }),
+    leaseUntil: ts(),
+    error: varchar({ length: 1000 }),
+    createdById: ref(),
+    startedAt: ts().notNull(),
+    completedAt: ts(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('backups_status_idx').on(t.status, t.startedAt), index('backups_day_idx').on(t.kind, t.day)],
+);
+
+export const backupRestores = mysqlTable('backup_restores', {
+  id: id(),
+  backupId: ref().notNull(),
+  fileName: varchar({ length: 120 }).notNull(),
+  status: varchar({ length: 20 }).$type<'PREPARING' | 'RESTORING' | 'COMPLETED' | 'FAILED'>().notNull().default('PREPARING'),
+  safetyBackupId: ref(), // backup taken automatically right before the restore
+  tablesRestored: int().notNull().default(0),
+  rowsRestored: bigint({ mode: 'number' }).notNull().default(0),
+  error: varchar({ length: 1000 }),
+  requestedById: ref(),
+  requestedByName: varchar({ length: 120 }),
+  startedAt: ts().notNull(),
+  completedAt: ts(),
+});
+
+/** Unhandled 5xx errors and failed jobs, one row per fingerprint. */
+export const errorEvents = mysqlTable(
+  'error_events',
+  {
+    id: id(),
+    fingerprint: varchar({ length: 64 }).notNull().unique(),
+    kind: varchar({ length: 10 }).$type<'HTTP' | 'JOB'>().notNull(),
+    name: varchar({ length: 120 }).notNull(),
+    message: varchar({ length: 1000 }).notNull(),
+    stack: text(),
+    method: varchar({ length: 10 }),
+    path: varchar({ length: 300 }),
+    statusCode: int(),
+    jobName: varchar({ length: 60 }),
+    context: jsonOf<Record<string, unknown> | null>(), // secrets stripped
+    count: int().notNull().default(1),
+    windowStartedAt: ts().notNull(),
+    windowCount: int().notNull().default(1),
+    status: varchar({ length: 12 }).$type<'OPEN' | 'RESOLVED' | 'IGNORED'>().notNull().default('OPEN'),
+    firstSeenAt: ts().notNull(),
+    lastSeenAt: ts().notNull(),
+    lastAlertAt: ts(),
+    resolvedAt: ts(),
+    resolvedById: ref(),
+    resolutionNote: varchar({ length: 500 }),
+  },
+  (t) => [index('error_events_status_idx').on(t.status, t.lastSeenAt)],
+);
+
+/** Health samples rolled up per Cairo day and component (drives the 90-day uptime bars). */
+export const statusDaily = mysqlTable(
+  'status_daily',
+  {
+    day: date({ mode: 'string' }).notNull(),
+    component: varchar({ length: 30 }).notNull(),
+    ok: int().notNull().default(0),
+    degraded: int().notNull().default(0),
+    down: int().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.component] })],
+);
+
+export interface StatusIncidentUpdate {
+  at: string;
+  status: 'INVESTIGATING' | 'IDENTIFIED' | 'MONITORING' | 'RESOLVED';
+  message: string;
+  messageAr: string;
+  byName: string | null;
+}
+
+/** Incidents ops post on the public status page. */
+export const statusIncidents = mysqlTable(
+  'status_incidents',
+  {
+    id: id(),
+    title: varchar({ length: 200 }).notNull(),
+    titleAr: varchar({ length: 200 }).notNull().default(''),
+    impact: varchar({ length: 12 }).$type<'MINOR' | 'MAJOR' | 'CRITICAL' | 'MAINTENANCE'>().notNull(),
+    status: varchar({ length: 16 }).$type<StatusIncidentUpdate['status']>().notNull().default('INVESTIGATING'),
+    components: jsonOf<string[]>().notNull(),
+    updates: jsonOf<StatusIncidentUpdate[]>().notNull(),
+    startedAt: ts().notNull(),
+    resolvedAt: ts(),
+    createdById: ref(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('status_incidents_time_idx').on(t.startedAt)],
 );

@@ -18,6 +18,7 @@ import { uploadPhoto } from '../lib/media';
 import { useInstall } from '../lib/pwa';
 import type { HeroDocument, Profile } from '../types';
 import { PushToggle } from '@/features/intake/push/PushToggle';
+import { AccountSecurity } from '@/features/security/account/AccountSecurity'; // v1.2 security
 
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/;
 
@@ -93,6 +94,7 @@ export default function MePage() {
 
       <SectionTitle>{t('hero.me.settings')}</SectionTitle>
       <PushToggle className="mb-3" />
+      <AccountSecurity twoStep={false} className="mb-3" />
       <Settings onPassword={() => setPw(true)} onSignOut={() => setSignOut(true)} />
 
       <p className="mt-6 text-center text-xs text-ink-400">{t('hero.me.joined', { date: dateOnly(p.joinedAt) })} · {t('common.poweredBy')}</p>
