@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { fetchWithTimeout, requireEnv, snippet } from './http';
 import {
   ProviderError, digitsOnly, egyptLocal, needsUnicode, retryableStatus,
-  type EmailMessage, type EmailProvider, type SendResult, type SmsMessage, type SmsProvider, type WhatsAppMessage, type WhatsAppProvider,
+  type DeliveryReceipt, type EmailMessage, type EmailProvider, type SendResult, type SmsMessage, type SmsProvider, type WhatsAppMessage, type WhatsAppProvider,
 } from './types';
 
 /** Development default: logs instead of sending. */
@@ -131,11 +131,54 @@ export class VictoryLinkProvider implements SmsProvider {
   }
 }
 
+// v1.2 customer: approved-template sending, error classification and delivery receipts.
+
+/** Template parameters may not contain new lines, tabs or runs of more than four spaces (Meta rejects them). */
+export const whatsAppParam = (value: string) => value.replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, '   ').trim().slice(0, 1024) || '-';
+
+/**
+ * Builds the Cloud API request body. Business-initiated messages go out as an
+ * approved template `<prefix><template name>` in the row's language with the
+ * template's variables as ordered body parameters; free-form text is only used
+ * for replies inside the 24 h customer window (no `template`) or when
+ * WHATSAPP_CLOUD_TEMPLATES=off.
+ */
+export function whatsAppCloudPayload(msg: WhatsAppMessage, env: NodeJS.ProcessEnv = process.env): Record<string, unknown> {
+  const to = digitsOnly(msg.to);
+  const useTemplates = !['off', 'false', '0', 'no'].includes((env.WHATSAPP_CLOUD_TEMPLATES ?? 'on').toLowerCase());
+  if (!msg.template || !useTemplates) return { messaging_product: 'whatsapp', to, type: 'text', text: { preview_url: true, body: msg.body } };
+  const language = msg.template.locale === 'en' ? env.WHATSAPP_CLOUD_LANG_EN || 'en' : env.WHATSAPP_CLOUD_LANG_AR || 'ar';
+  return {
+    messaging_product: 'whatsapp',
+    to,
+    type: 'template',
+    template: {
+      name: `${env.WHATSAPP_CLOUD_TEMPLATE_PREFIX ?? ''}${msg.template.name}`,
+      language: { code: language },
+      components: msg.template.params.length
+        ? [{ type: 'body', parameters: msg.template.params.map((text) => ({ type: 'text', text: whatsAppParam(text) })) }]
+        : [],
+    },
+  };
+}
+
+/** Cloud API error codes that are worth another attempt (rate limits, temporary outages). */
+const WHATSAPP_RETRYABLE = new Set([1, 2, 4, 80007, 130429, 131000, 131016, 131048, 131056, 133004, 133005]);
+
+/** Turns a Cloud API error response into a ProviderError (code + whether a retry can help). */
+export function whatsAppCloudError(status: number, json: unknown, text: string): ProviderError {
+  const err = (json as { error?: { code?: number; message?: string; error_subcode?: number; error_data?: { details?: string } } } | null)?.error;
+  if (!err?.code) return new ProviderError(`WhatsApp Cloud ${status}: ${snippet(text)}`, retryableStatus(status));
+  const detail = err.error_data?.details ? ` — ${err.error_data.details}` : '';
+  return new ProviderError(`WhatsApp Cloud ${err.code}: ${snippet(`${err.message ?? 'error'}${detail}`)}`, WHATSAPP_RETRYABLE.has(err.code) || status >= 500, err.code);
+}
+
 /**
  * Meta WhatsApp Cloud API.
  *   WHATSAPP_CLOUD_TOKEN, WHATSAPP_CLOUD_PHONE_ID, WHATSAPP_CLOUD_API_VERSION (default v21.0),
- *   WHATSAPP_CLOUD_TEMPLATE_PREFIX — when set, messages are sent as approved templates named
- *   `<prefix><template>` (required for business-initiated messages outside the 24 h window).
+ *   WHATSAPP_CLOUD_TEMPLATES (on | off, default on), WHATSAPP_CLOUD_TEMPLATE_PREFIX (default none),
+ *   WHATSAPP_CLOUD_LANG_AR / WHATSAPP_CLOUD_LANG_EN (template language codes, default ar / en).
+ * Delivery receipts arrive on POST /api/v1/integrations/whatsapp/webhook.
  */
 export class WhatsAppCloudProvider implements WhatsAppProvider {
   readonly name = 'whatsapp_cloud';
@@ -143,31 +186,40 @@ export class WhatsAppCloudProvider implements WhatsAppProvider {
   async sendWhatsApp(msg: WhatsAppMessage): Promise<SendResult> {
     const version = process.env.WHATSAPP_CLOUD_API_VERSION || 'v21.0';
     const phoneId = requireEnv('WHATSAPP_CLOUD_PHONE_ID');
-    const prefix = process.env.WHATSAPP_CLOUD_TEMPLATE_PREFIX;
-    const payload =
-      prefix && msg.template
-        ? {
-            messaging_product: 'whatsapp',
-            to: digitsOnly(msg.to),
-            type: 'template',
-            template: {
-              name: `${prefix}${msg.template.name}`,
-              language: { code: msg.template.locale },
-              components: msg.template.params.length
-                ? [{ type: 'body', parameters: msg.template.params.map((text) => ({ type: 'text', text })) }]
-                : [],
-            },
-          }
-        : { messaging_product: 'whatsapp', to: digitsOnly(msg.to), type: 'text', text: { preview_url: true, body: msg.body } };
     const res = await fetchWithTimeout(`https://graph.facebook.com/${version}/${encodeURIComponent(phoneId)}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${requireEnv('WHATSAPP_CLOUD_TOKEN')}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(whatsAppCloudPayload(msg)),
     });
-    if (!res.ok) throw new ProviderError(`WhatsApp Cloud ${res.status}: ${snippet(res.text)}`, retryableStatus(res.status));
+    if (!res.ok) throw whatsAppCloudError(res.status, res.json, res.text);
     const id = (res.json as { messages?: Array<{ id?: string }> } | null)?.messages?.[0]?.id;
     return { messageId: id ?? null };
   }
+}
+
+type WaStatus = { id?: string; status?: string; timestamp?: string; recipient_id?: string; errors?: Array<{ code?: number; title?: string; message?: string; error_data?: { details?: string } }> };
+
+/** Extracts delivery receipts (sent / delivered / read / failed) from a WhatsApp Cloud API webhook body. */
+export function parseWhatsAppStatuses(body: unknown): DeliveryReceipt[] {
+  const out: DeliveryReceipt[] = [];
+  const entries = (body as { entry?: Array<{ changes?: Array<{ value?: { statuses?: WaStatus[] } }> }> })?.entry ?? [];
+  for (const entry of entries) {
+    for (const change of entry.changes ?? []) {
+      for (const s of change.value?.statuses ?? []) {
+        if (!s.id || !s.status || !['sent', 'delivered', 'read', 'failed'].includes(s.status)) continue;
+        const seconds = Number(s.timestamp);
+        const e = s.errors?.[0];
+        out.push({
+          providerMessageId: s.id,
+          status: s.status as DeliveryReceipt['status'],
+          at: Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : new Date(),
+          recipient: s.recipient_id ?? null,
+          error: e ? { code: e.code, message: [e.title ?? e.message, e.error_data?.details].filter(Boolean).join(' — ') || 'failed' } : null,
+        });
+      }
+    }
+  }
+  return out;
 }
 
 /** "GoTurtle <no-reply@goturtle.eg>" → { name, email } */

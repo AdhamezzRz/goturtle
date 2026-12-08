@@ -24,6 +24,8 @@ export const TEMPLATE_NAMES = [
   'location_request', 'location_ack', 'inbound_help', 'prepay_required', 'attempt_disputed',
   // v1.1 money programs & quality
   'collection_rejected', 'advance_requested', 'advance_update', 'claim_filed', 'claim_update', 'weight_adjusted', 'weight_dispute_resolved',
+  // v1.2 customer: self-service returns, opt-out and WhatsApp bot replies
+  'return_requested', 'return_approved', 'return_rejected', 'opt_out_ack', 'opt_in_ack', 'bot_reply',
   // Web Push (title + short body shown on the lock screen)
   'push_runsheet_dispatched', 'push_pickup_assigned', 'push_stop_added', 'push_attempt_failed', 'push_order_returned',
   'push_settlement_paid', 'push_attempt_disputed', 'push_ticket_sla', 'push_test',
@@ -264,6 +266,37 @@ export const TEMPLATES: Record<TemplateName, TemplateDef> = {
     ar: { title: 'نتيجة اعتراض الوزن {{tn}}', body: 'اعتراضك على وزن {{tn}}: {{decision}}. {{note}}' },
     en: { title: 'Weight dispute {{tn}} resolved', body: 'Your weight dispute on {{tn}}: {{decision}}. {{note}}' },
     params: ['tn', 'decision', 'note'],
+  },
+  // ------------------------------------------------------------- v1.2 customer
+  return_requested: {
+    ar: { title: 'طلب {{type}} جديد {{code}}', body: '{{customer}} طلب {{type}} للشحنة {{tn}}: {{reason}}. راجع الطلب ووافق أو ارفض.' },
+    en: { title: 'New {{type}} request {{code}}', body: '{{customer}} asked for a {{type}} of {{tn}}: {{reason}}. Review it and approve or reject.' },
+    params: ['type', 'code', 'customer', 'tn', 'reason'],
+  },
+  return_approved: {
+    ar: { title: 'تمت الموافقة على طلبك', body: '{{brand}} وافق على طلب {{type}} {{code}}. المندوب هيكلمك قبل ما ييجي. تابع من هنا: {{link}}' },
+    en: { title: 'Your request is approved', body: '{{brand}} approved your {{type}} request {{code}}. The hero will call before coming. Track it: {{link}}' },
+    params: ['brand', 'type', 'code', 'link'],
+  },
+  return_rejected: {
+    ar: { title: 'تم رفض طلبك', body: '{{brand}} رفض طلب {{type}} {{code}}. السبب: {{note}}' },
+    en: { title: 'Your request was declined', body: '{{brand}} declined your {{type}} request {{code}}. Reason: {{note}}' },
+    params: ['brand', 'type', 'code', 'note'],
+  },
+  opt_out_ack: {
+    ar: { title: 'تم إيقاف الرسائل', body: 'وقفنا رسائل {{company}} على الرقم ده. لو حبيت ترجّعها ابعت START.' },
+    en: { title: 'Messages stopped', body: 'You will no longer get {{company}} updates on this number. Send START to turn them back on.' },
+    params: ['company'],
+  },
+  opt_in_ack: {
+    ar: { title: 'تم تفعيل الرسائل', body: 'رجّعنا رسائل {{company}} على الرقم ده. لإيقافها ابعت STOP.' },
+    en: { title: 'Messages are back on', body: '{{company}} updates are on again for this number. Send STOP to turn them off.' },
+    params: ['company'],
+  },
+  bot_reply: {
+    ar: { title: '{{company}}', body: '{{text}}' },
+    en: { title: '{{company}}', body: '{{text}}' },
+    params: ['text'],
   },
   push_runsheet_dispatched: {
     ar: { title: 'خط سيرك جاهز 🚚', body: 'خط السير {{code}} اتصرف: {{count}} شحنة. افتح التطبيق وابدأ.' },

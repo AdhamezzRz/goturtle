@@ -38,19 +38,35 @@ export interface InAppOptions {
 
 type NotificationRow = typeof notifications.$inferSelect;
 
+/** Send attempts per message when no delivery policy says otherwise. */
 export const MAX_ATTEMPTS = 3;
-/** Attempt n (0-based count of previous attempts) is due this long after the row was created. */
-const BACKOFF_MS = [0, 60_000, 5 * 60_000];
+/** Wait before the next attempt, indexed by the attempts already made (1 min, 5 min, 15 min, 30 min, 1 h, 2 h, 4 h). */
+export const BACKOFF_MS = [0, 60_000, 5 * 60_000, 15 * 60_000, 30 * 60_000, 3_600_000, 2 * 3_600_000, 4 * 3_600_000];
+export const backoffMs = (attemptsMade: number) => BACKOFF_MS[Math.min(Math.max(attemptsMade, 0), BACKOFF_MS.length - 1)];
 /** Template variables that must not stay readable in the log once the message went out. */
 const SENSITIVE_VARS = ['code', 'password'];
 const BATCH = 50;
 
 /**
+ * v1.2 customer: delivery rules plugged in by the customer-experience module
+ * (opt-outs, attempts per message, SMS fallback). Every hook is optional and
+ * must never throw into the sender.
+ */
+export interface DeliveryPolicy {
+  /** A short reason (e.g. `OPTED_OUT`) when this message must not go out; null to send. */
+  suppress?(msg: { channel: OutboundChannel; to: string; template: string }): Promise<string | null>;
+  maxAttempts?(): Promise<number>;
+  /** The message finally failed (attempts exhausted or rejected by the provider). */
+  onFailed?(row: typeof notifications.$inferSelect): Promise<void>;
+}
+
+/**
  * Outbound messages (SMS, WhatsApp, e-mail) and in-app notifications.
  *
  *  - queue(): renders the template and stores a QUEUED row; the
- *    `notifications.send` job (every 10 s, batches of 50, max 3 attempts with
- *    1 min / 5 min backoff) delivers it through the configured provider.
+ *    `notifications.send` job (every 10 s, batches of 50) delivers it through
+ *    the configured provider, retrying with backoff (`nextAttemptAt`: 1 min,
+ *    5 min, 15 min …) up to the configured number of attempts.
  *  - sendNow(): same, but attempts delivery immediately (OTP codes).
  *  - inApp(): rows shown in the portals' bell (`GET /notifications`).
  *
@@ -62,6 +78,7 @@ const BATCH = 50;
 @Injectable()
 export class NotificationsService implements OnModuleInit {
   private readonly log = new Logger(NotificationsService.name);
+  private policy: DeliveryPolicy = {};
 
   constructor(
     @InjectDb() private readonly db: Db,
@@ -74,13 +91,46 @@ export class NotificationsService implements OnModuleInit {
     this.jobs.register({ name: 'notifications.send', everySeconds: 10, timeoutSeconds: 90, run: () => this.processQueue() });
   }
 
+  /** v1.2 customer: installs opt-out / retry / fallback rules (see DeliveryPolicy). */
+  setDeliveryPolicy(policy: DeliveryPolicy) {
+    this.policy = policy;
+  }
+
   // ------------------------------------------------------------------ outbound
 
   /** Renders and stores a message for the background sender. Returns the row id. */
   async queue(input: OutboundInput, tx?: DbOrTx): Promise<string> {
     const values = await this.buildRow(input);
+    const reason = await this.suppressed(input);
+    if (reason) {
+      // Stored so support can see why nothing was sent; never handed to a provider.
+      const data = (values.data ?? {}) as Record<string, unknown>;
+      const { maskedBody, html: _h, params: _p, ...rest } = data;
+      void _h;
+      void _p;
+      Object.assign(values, { status: 'FAILED', provider: 'suppressed', error: reason, body: typeof maskedBody === 'string' ? maskedBody : values.body, data: rest });
+    }
     const [row] = await (tx ?? this.db).insert(notifications).values(values).$returningId();
     return row.id;
+  }
+
+  private async suppressed(input: OutboundInput): Promise<string | null> {
+    if (!this.policy.suppress || input.channel === 'EMAIL') return null;
+    try {
+      return await this.policy.suppress({ channel: input.channel, to: input.to, template: input.template });
+    } catch (err) {
+      this.log.error(`delivery policy (suppress) failed: ${err instanceof Error ? err.message : err}`);
+      return null;
+    }
+  }
+
+  private async maxAttempts(): Promise<number> {
+    try {
+      const n = await this.policy.maxAttempts?.();
+      return n && Number.isInteger(n) && n > 0 ? n : MAX_ATTEMPTS;
+    } catch {
+      return MAX_ATTEMPTS;
+    }
   }
 
   /** Stores the message and delivers it right away (still retried by the job if the provider fails). */
@@ -153,7 +203,8 @@ export class NotificationsService implements OnModuleInit {
         const p = this.providers.whatsapp();
         provider = p.name;
         const params = Array.isArray(data.params) ? (data.params as string[]) : [];
-        result = await p.sendWhatsApp({ to: row.recipient, body: row.body, template: { name: row.template, locale: row.locale, params } });
+        // Free-form replies (bot answers inside the 24 h customer window) are never sent as approved templates.
+        result = await p.sendWhatsApp({ to: row.recipient, body: row.body, ...(data.freeform ? {} : { template: { name: row.template, locale: row.locale, params } }) });
       } else if (row.channel === 'EMAIL') {
         const p = this.providers.email();
         provider = p.name;
@@ -165,15 +216,20 @@ export class NotificationsService implements OnModuleInit {
         await this.db.update(notifications).set({ status: 'SENT', sentAt: new Date() }).where(eq(notifications.id, id));
         return 'SENT';
       }
+      const sentAt = new Date();
       await this.db
         .update(notifications)
-        .set({ status: 'SENT', sentAt: new Date(), provider, providerMessageId: result.messageId?.slice(0, 120) ?? null, error: null, body: finalBody, data: finalData() })
+        .set({
+          status: 'SENT', sentAt, provider, providerMessageId: result.messageId?.slice(0, 120) ?? null, error: null, nextAttemptAt: null, body: finalBody, data: finalData(),
+          // The console provider has no receipts: count its messages as delivered so nothing falls back in development.
+          ...(provider === 'console' ? { deliveredAt: sentAt } : {}),
+        })
         .where(eq(notifications.id, id));
       return 'SENT';
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const retryable = err instanceof ProviderError ? err.retryable : true;
-      const failed = !retryable || attempts >= MAX_ATTEMPTS;
+      const failed = !retryable || attempts >= (await this.maxAttempts());
       this.log.warn(`notification ${id} (${row.channel} ${row.template}) attempt ${attempts} failed: ${message}`);
       await this.db
         .update(notifications)
@@ -181,25 +237,52 @@ export class NotificationsService implements OnModuleInit {
           status: failed ? 'FAILED' : 'QUEUED',
           provider,
           error: message.slice(0, 1000),
+          nextAttemptAt: failed ? null : new Date(Date.now() + backoffMs(attempts)),
           ...(failed ? { body: finalBody, data: finalData() } : {}),
         })
         .where(eq(notifications.id, id));
+      if (failed) await this.failed(id);
       return failed ? 'FAILED' : 'QUEUED';
     }
   }
 
+  /** Tells the delivery policy that a message is lost for good (it may fall back to another channel). */
+  private async failed(id: string) {
+    if (!this.policy.onFailed) return;
+    try {
+      await this.policy.onFailed(await this.getRow(id));
+    } catch (err) {
+      this.log.error(`delivery policy (onFailed) failed for ${id}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  /**
+   * Queues a copy of a stored message, optionally on another channel (SMS
+   * fallback for an undelivered WhatsApp). The body is reused as rendered.
+   */
+  async copy(row: NotificationRow, overrides: { channel?: OutboundChannel; data?: Record<string, unknown> } = {}): Promise<string> {
+    const { maskedBody: _m, html: _h, params: _p, freeform: _f, ...data } = (row.data ?? {}) as Record<string, unknown>;
+    void _m;
+    void _h;
+    void _p;
+    void _f;
+    const [copy] = await this.db
+      .insert(notifications)
+      .values({
+        channel: overrides.channel ?? row.channel, recipient: row.recipient, userId: row.userId, orderId: row.orderId, template: row.template, locale: row.locale,
+        title: row.title, body: row.body, data: { ...data, ...(overrides.data ?? {}) }, status: 'QUEUED',
+      })
+      .$returningId();
+    return copy.id;
+  }
+
   /** Job: deliver due QUEUED rows. */
   async processQueue(): Promise<string> {
-    const now = Date.now();
-    const due = or(
-      eq(notifications.attempts, 0),
-      and(eq(notifications.attempts, 1), lte(notifications.createdAt, new Date(now - BACKOFF_MS[1]))),
-      and(eq(notifications.attempts, 2), lte(notifications.createdAt, new Date(now - BACKOFF_MS[2]))),
-    );
+    const due = or(isNull(notifications.nextAttemptAt), lte(notifications.nextAttemptAt, new Date()));
     const rows = await this.db
       .select({ id: notifications.id, attempts: notifications.attempts })
       .from(notifications)
-      .where(and(eq(notifications.status, 'QUEUED'), ne(notifications.channel, 'IN_APP'), lt(notifications.attempts, MAX_ATTEMPTS), due))
+      .where(and(eq(notifications.status, 'QUEUED'), ne(notifications.channel, 'IN_APP'), due))
       .orderBy(asc(notifications.createdAt))
       .limit(BATCH);
     const tally: Record<string, number> = {};

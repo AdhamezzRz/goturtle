@@ -40,6 +40,34 @@ export interface OperationsSettings {
   pickupCutoffHour: number;
 }
 
+// v1.2 customer
+/** Customer experience: message delivery, delivery preferences, self-service returns and the WhatsApp bot. */
+export interface CustomerSettings {
+  /** Re-send a WhatsApp message by SMS when it fails or is not delivered in time. */
+  smsFallbackEnabled: boolean;
+  /** Minutes to wait for a WhatsApp delivery receipt before the SMS fallback (0 = only when WhatsApp fails). */
+  whatsappFallbackMinutes: number;
+  /** Send attempts per message before it is marked failed (backoff 1, 5, 15, 30 … minutes). */
+  messageMaxAttempts: number;
+  /** Customers can set delivery preferences on the tracking page and on WhatsApp. */
+  preferencesEnabled: boolean;
+  /** Offer a customer's last preferences again on their next order. */
+  rememberPreferences: boolean;
+  /** Customers can request returns / exchanges (each brand can still switch it off). */
+  returnsEnabled: boolean;
+  /** Defaults for brands that have not set their own return policy. */
+  returnWindowDays: number;
+  returnFeePayer: 'BRAND' | 'CUSTOMER';
+  returnAutoApprove: boolean;
+  exchangeAllowed: boolean;
+  /** Answer inbound WhatsApp messages with the self-service menu. */
+  botEnabled: boolean;
+  /** Messages one phone can send per minute before the bot stops answering. */
+  botRateLimitPerMinute: number;
+  /** Minutes of silence after which a conversation starts again from the menu. */
+  botSessionMinutes: number;
+}
+
 export interface BrandingSettings {
   primaryColor: string;
 }
@@ -115,6 +143,7 @@ export interface PlatformSettings {
 }
 
 export interface SettingsMap {
+  customer: CustomerSettings; // v1.2 customer
   company: CompanySettings;
   notifications: NotificationSettings;
   operations: OperationsSettings;
@@ -146,6 +175,40 @@ const URL_RE = /^(https?:\/\/|\/)[^\s]*$/;
 const PHONE = /^\+?[0-9][0-9 -]{2,19}$/;
 
 export const SETTINGS: { [K in SettingKey]: SettingDefinition<SettingsMap[K]> } = {
+  // v1.2 customer
+  customer: {
+    description: 'Customer experience: WhatsApp/SMS delivery and fallback, delivery preferences, self-service returns and the WhatsApp bot',
+    defaults: {
+      smsFallbackEnabled: true,
+      whatsappFallbackMinutes: 15,
+      messageMaxAttempts: 4,
+      preferencesEnabled: true,
+      rememberPreferences: true,
+      returnsEnabled: true,
+      returnWindowDays: 14,
+      returnFeePayer: 'CUSTOMER',
+      returnAutoApprove: false,
+      exchangeAllowed: true,
+      botEnabled: true,
+      botRateLimitPerMinute: 12,
+      botSessionMinutes: 30,
+    },
+    fields: {
+      smsFallbackEnabled: { type: 'boolean' },
+      whatsappFallbackMinutes: { type: 'int', min: 0, max: 1440 },
+      messageMaxAttempts: { type: 'int', min: 1, max: 8 },
+      preferencesEnabled: { type: 'boolean' },
+      rememberPreferences: { type: 'boolean' },
+      returnsEnabled: { type: 'boolean' },
+      returnWindowDays: { type: 'int', min: 1, max: 90 },
+      returnFeePayer: { type: 'enum', values: ['BRAND', 'CUSTOMER'] },
+      returnAutoApprove: { type: 'boolean' },
+      exchangeAllowed: { type: 'boolean' },
+      botEnabled: { type: 'boolean' },
+      botRateLimitPerMinute: { type: 'int', min: 1, max: 120 },
+      botSessionMinutes: { type: 'int', min: 5, max: 1440 },
+    },
+  },
   company: {
     description: 'Company profile shown on labels, invoices, emails and the tracking page',
     defaults: {

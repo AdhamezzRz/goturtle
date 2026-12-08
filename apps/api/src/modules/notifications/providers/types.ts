@@ -48,9 +48,21 @@ export class ProviderError extends Error {
   constructor(
     message: string,
     public readonly retryable: boolean,
+    /** Provider error code when it sent one (e.g. WhatsApp 131026 "message undeliverable"). */
+    public readonly code?: string | number,
   ) {
     super(message);
   }
+}
+
+/** v1.2 customer: a delivery receipt reported back by a provider webhook. */
+export interface DeliveryReceipt {
+  providerMessageId: string;
+  status: 'sent' | 'delivered' | 'read' | 'failed';
+  at: Date;
+  /** Recipient as the provider reports it (digits, no plus). */
+  recipient?: string | null;
+  error?: { code?: string | number; message: string } | null;
 }
 
 /** Classifies an HTTP status from a provider: 5xx / 429 are worth retrying, other 4xx are not. */

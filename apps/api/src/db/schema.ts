@@ -900,12 +900,18 @@ export const notifications = mysqlTable(
     attempts: int().notNull().default(0),
     sentAt: ts(),
     readAt: ts(),
+    // v1.2 customer: delivery receipts, retry backoff and SMS fallback
+    deliveredAt: ts(), // provider delivery receipt (WhatsApp "delivered")
+    nextAttemptAt: ts(), // earliest time of the next send attempt while QUEUED
+    fallbackId: ref(), // the SMS row that replaced this WhatsApp message
     createdAt: createdAt(),
   },
   (t) => [
     index('notif_user_status_idx').on(t.userId, t.status),
     index('notif_status_time_idx').on(t.status, t.createdAt),
     index('notif_order_idx').on(t.orderId),
+    index('notif_provider_msg_idx').on(t.providerMessageId), // v1.2 customer
+    index('notif_channel_time_idx').on(t.channel, t.createdAt), // v1.2 customer
   ],
 );
 
@@ -1175,3 +1181,131 @@ export const carrierPartners = mysqlTable('carrier_partners', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+// ---------------------------------------------------------------------------
+//  v1.2 customer — customer experience: message opt-outs, delivery preferences,
+//  self-service returns, WhatsApp bot
+// ---------------------------------------------------------------------------
+
+/** Phones that replied STOP: no order updates by SMS / WhatsApp (OTP codes still go out). */
+export const messageOptOuts = mysqlTable('message_opt_outs', {
+  id: id(),
+  phone: varchar({ length: 20 }).notNull().unique(),
+  source: varchar({ length: 20 }).notNull().default('WHATSAPP'), // WHATSAPP | SMS | BOT | OPS
+  note: varchar({ length: 300 }),
+  createdById: ref(),
+  createdAt: createdAt(),
+});
+
+const deliveryPreferenceColumns = () => ({
+  leaveWith: varchar({ length: 12 }).notNull().default('NONE'), // NONE | DOORMAN | NEIGHBOUR
+  leaveWithName: varchar({ length: 100 }),
+  safePlaceNote: varchar({ length: 200 }),
+  callBeforeArrival: boolean().notNull().default(false),
+  doNotRingBell: boolean().notNull().default(false),
+  timeWindow: varchar({ length: 12 }).notNull().default('ANY'), // ANY | MORNING | AFTERNOON | EVENING
+  altPhone: varchar({ length: 20 }),
+  landmark: varchar({ length: 200 }),
+});
+
+/** What the customer asked for on one order (shown to the hero and to Ops). */
+export const orderDeliveryPreferences = mysqlTable('order_delivery_preferences', {
+  orderId: ref().primaryKey().references(() => orders.id, { onDelete: 'cascade' }),
+  customerId: ref().notNull().references(() => customers.id),
+  ...deliveryPreferenceColumns(),
+  source: varchar({ length: 12 }).notNull().default('TRACKING'), // TRACKING | WHATSAPP | STAFF | REMEMBERED
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** The customer's last choices, offered again on their next order. */
+export const customerDeliveryPreferences = mysqlTable('customer_delivery_preferences', {
+  customerId: ref().primaryKey().references(() => customers.id, { onDelete: 'cascade' }),
+  ...deliveryPreferenceColumns(),
+  zoneId: ref(), // place-bound choices (doorman, safe place, landmark) only carry over inside this zone
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Return / exchange rules a brand offers its customers (falls back to the `customer` settings). */
+export const brandReturnPolicies = mysqlTable('brand_return_policies', {
+  brandId: ref().primaryKey().references(() => brands.id, { onDelete: 'cascade' }),
+  enabled: boolean().notNull().default(true),
+  windowDays: int().notNull().default(14),
+  allowedReasons: jsonOf<string[]>(),
+  feePayer: varchar({ length: 10 }).notNull().default('CUSTOMER'), // BRAND | CUSTOMER
+  exchangeAllowed: boolean().notNull().default(true),
+  autoApprove: boolean().notNull().default(false),
+  updatedById: ref(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** A customer's request to send a delivered order back (or swap it). Approval creates the reverse order. */
+export const returnRequests = mysqlTable(
+  'return_requests',
+  {
+    id: id(),
+    code: varchar({ length: 24 }).notNull().unique(),
+    orderId: ref().notNull().references(() => orders.id),
+    brandId: ref().notNull().references(() => brands.id),
+    customerId: ref().notNull().references(() => customers.id),
+    type: varchar({ length: 10 }).notNull().default('RETURN'), // RETURN | EXCHANGE
+    reason: varchar({ length: 30 }).notNull(),
+    note: varchar({ length: 1000 }),
+    photos: jsonOf<string[]>(),
+    status: varchar({ length: 12 }).notNull().default('REQUESTED'), // REQUESTED | APPROVED | REJECTED | CANCELLED | COMPLETED
+    feePayer: varchar({ length: 10 }).notNull().default('CUSTOMER'),
+    feeCents: cents(), // quoted with the brand's rate card (fees incl. VAT)
+    source: varchar({ length: 12 }).notNull().default('TRACKING'), // TRACKING | WHATSAPP | STAFF
+    returnOrderId: ref().references(() => orders.id), // the reverse pickup (RETURN) or the replacement (EXCHANGE)
+    decidedById: ref(),
+    decidedAt: ts(),
+    decisionNote: varchar({ length: 500 }),
+    autoApproved: boolean().notNull().default(false),
+    completedAt: ts(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('rr_brand_status_idx').on(t.brandId, t.status, t.createdAt),
+    index('rr_status_time_idx').on(t.status, t.createdAt),
+    index('rr_order_idx').on(t.orderId),
+    index('rr_return_order_idx').on(t.returnOrderId),
+  ],
+);
+
+/** One WhatsApp conversation per phone: where the customer is in the menu. */
+export const botSessions = mysqlTable(
+  'bot_sessions',
+  {
+    id: id(),
+    phone: varchar({ length: 20 }).notNull(),
+    channel: varchar({ length: 12 }).notNull().default('WHATSAPP'), // WHATSAPP | SIMULATOR
+    locale: mysqlEnum(Locale).notNull().default('ar'),
+    state: varchar({ length: 30 }).notNull().default('IDLE'),
+    context: jsonOf<Record<string, unknown> | null>(),
+    customerId: ref(),
+    ticketId: ref(), // open hand-off to a person
+    windowStartedAt: ts(), // rate limit window
+    windowCount: int().notNull().default(0),
+    lastInboundAt: ts(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('bot_session_phone_uq').on(t.phone, t.channel), index('bot_session_time_idx').on(t.lastInboundAt)],
+);
+
+export const botMessages = mysqlTable(
+  'bot_messages',
+  {
+    id: id(),
+    sessionId: ref().notNull().references(() => botSessions.id, { onDelete: 'cascade' }),
+    direction: varchar({ length: 3 }).notNull(), // IN | OUT
+    body: text().notNull(),
+    intent: varchar({ length: 30 }),
+    providerMessageId: varchar({ length: 120 }).unique(), // idempotency for inbound messages
+    createdAt: createdAt(),
+  },
+  (t) => [index('bot_msg_session_idx').on(t.sessionId, t.createdAt)],
+);
