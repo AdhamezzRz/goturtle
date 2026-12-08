@@ -8,6 +8,7 @@ import { Ltr, Money, PageTop, Panel, SectionTitle } from '../components/kit';
 import { useEarningsTotals, useLedger, usePayouts } from '../lib/queries';
 import { minutesLabel, periodRange } from '../lib/util';
 import type { EarningCategory, Earnings, LedgerLine } from '../types';
+import { HeroMoneyLinks } from '@/features/money2/hero/HeroMoneyLinks'; // v1.2 money
 
 type Period = 'today' | 'week' | 'month';
 
@@ -36,6 +37,7 @@ export default function EarningsPage() {
   return (
     <div>
       <PageTop to="/hero/me" title={t('hero.earnings.title')} />
+      <HeroMoneyLinks />{/* v1.2 money */}
       <Tabs
         value={period}
         onChange={setPeriod}

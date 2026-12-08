@@ -19,6 +19,7 @@ export const CompanyAccounts = {
   BANK: { code: '1010', name: 'Bank & e-wallets', type: 'ASSET' },
   PAYMENT_GATEWAY: { code: '1020', name: 'Payment gateway clearing', type: 'ASSET' },
   DIGITAL_CLEARING: { code: '1030', name: 'Digital collections awaiting confirmation (InstaPay / wallets)', type: 'ASSET' },
+  CASHOUT_CLEARING: { code: '2210', name: 'Hero cash-outs in transit', type: 'LIABILITY' }, // v1.2 money
   VAT_PAYABLE: { code: '2300', name: 'VAT payable (14%)', type: 'LIABILITY' },
   EQUITY: { code: '3000', name: 'Owner equity', type: 'EQUITY' },
   REVENUE_SHIPPING: { code: '4000', name: 'Shipping revenue', type: 'REVENUE' },
@@ -41,13 +42,16 @@ export type AccountRef =
   | { courierCustody: string }
   | { courierPayable: string }
   /** Money advanced to a brand before settlement (receivable, recovered at settlement). */
-  | { brandAdvance: string };
+  | { brandAdvance: string }
+  /** v1.2 money: salary advance paid to a hero, repaid from future earnings (receivable). */
+  | { courierAdvance: string };
 
 export function describeRef(ref: AccountRef): { code: string; name: string; type: LedgerAccountType; brandId?: string; courierId?: string } {
   if ('company' in ref) return { ...CompanyAccounts[ref.company] };
   if ('brandWallet' in ref) return { code: `2100:BRAND:${ref.brandWallet}`, name: 'Brand wallet (COD payable)', type: 'LIABILITY', brandId: ref.brandWallet };
   if ('courierCustody' in ref) return { code: `1100:HERO:${ref.courierCustody}`, name: 'Hero cash custody', type: 'ASSET', courierId: ref.courierCustody };
   if ('brandAdvance' in ref) return { code: `1300:BRAND:${ref.brandAdvance}`, name: 'Brand advances receivable', type: 'ASSET', brandId: ref.brandAdvance };
+  if ('courierAdvance' in ref) return { code: `1310:HERO:${ref.courierAdvance}`, name: 'Hero advances receivable', type: 'ASSET', courierId: ref.courierAdvance }; // v1.2 money
   return { code: `2200:HERO:${ref.courierPayable}`, name: 'Hero earnings payable', type: 'LIABILITY', courierId: ref.courierPayable };
 }
 

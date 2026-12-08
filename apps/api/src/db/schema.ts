@@ -1789,3 +1789,323 @@ export const referrals = mysqlTable(
     index('ref_courier_idx').on(t.refereeCourierId),
   ],
 );
+
+// ---------------------------------------------------------------------------
+//  v1.2 money — hero cash-outs & advances, peak surcharges, delivery time slots,
+//  ETA e-invoices and payment-gateway reconciliation
+// ---------------------------------------------------------------------------
+// v1.2 money
+import type {
+  CashoutMode, CashoutStatus, EtaDocumentStatus, EtaDocumentType, EtaReceiverType, HeroAdvanceStatus, HeroPayoutMethodType, SlotAdherence,
+  SurchargeEffect,
+} from '@goturtle/shared';
+
+export type HeroPayoutMethodDetails = {
+  walletPhone?: string;
+  instapayAddress?: string;
+  bankName?: string;
+  accountName?: string;
+  accountNumber?: string;
+  iban?: string;
+};
+
+/** Where a hero wants to be paid (Vodafone Cash / other wallet, InstaPay address, bank account). */
+export const heroPayoutMethods = mysqlTable(
+  'hero_payout_methods',
+  {
+    id: id(),
+    courierId: ref().notNull().references(() => couriers.id, { onDelete: 'cascade' }),
+    type: varchar({ length: 20 }).$type<HeroPayoutMethodType>().notNull(),
+    label: varchar({ length: 80 }),
+    details: jsonOf<HeroPayoutMethodDetails>().notNull(),
+    isDefault: boolean().notNull().default(false),
+    isActive: boolean().notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('hpm_courier_idx').on(t.courierId)],
+);
+
+/** One export file of approved cash-outs for the bank / wallet portal. */
+export const heroCashoutBatches = mysqlTable('hero_cashout_batches', {
+  id: id(),
+  code: varchar({ length: 24 }).notNull().unique(),
+  methodType: varchar({ length: 20 }).$type<HeroPayoutMethodType | null>(),
+  itemsCount: int().notNull().default(0),
+  totalNetCents: cents(),
+  exportedById: ref(),
+  createdAt: createdAt(),
+});
+
+/**
+ * Hero cash-out requests. The amount leaves 2200 Hero payable at request time
+ * (→ 2210 Cash-outs in transit) and comes back when the request fails, is
+ * rejected or cancelled.
+ */
+export const heroCashouts = mysqlTable(
+  'hero_cashouts',
+  {
+    id: id(),
+    code: varchar({ length: 24 }).notNull().unique(),
+    courierId: ref().notNull().references(() => couriers.id),
+    methodId: ref().references(() => heroPayoutMethods.id, { onDelete: 'set null' }),
+    methodType: varchar({ length: 20 }).$type<HeroPayoutMethodType>().notNull(),
+    methodDetails: jsonOf<HeroPayoutMethodDetails>().notNull(), // snapshot at request time
+    amountCents: int().notNull(), // taken out of the hero's balance
+    feeCents: cents(),
+    netCents: cents(), // what is transferred = amount − fee
+    status: varchar({ length: 20 }).$type<CashoutStatus>().notNull().default('REQUESTED'),
+    mode: varchar({ length: 10 }).$type<CashoutMode>().notNull().default('BATCH'),
+    provider: varchar({ length: 30 }).notNull().default('manual'),
+    providerReference: varchar({ length: 120 }),
+    paymentReference: varchar({ length: 120 }),
+    batchId: ref().references(() => heroCashoutBatches.id, { onDelete: 'set null' }),
+    /** Client-generated key: repeating a request with the same key returns the first one. */
+    idempotencyKey: varchar({ length: 80 }),
+    requestedDay: date({ mode: 'string' }).notNull(), // Cairo day, for the daily limit
+    failureReason: varchar({ length: 500 }),
+    decidedById: ref(),
+    approvedAt: ts(),
+    paidAt: ts(),
+    closedAt: ts(), // failed / rejected / cancelled
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('hco_courier_key_uq').on(t.courierId, t.idempotencyKey),
+    index('hco_courier_status_idx').on(t.courierId, t.status),
+    index('hco_status_time_idx').on(t.status, t.createdAt),
+    index('hco_batch_idx').on(t.batchId),
+  ],
+);
+
+/** Salary advances to heroes, repaid from future earnings (receivable 1310:HERO:<id>). */
+export const heroAdvances = mysqlTable(
+  'hero_advances',
+  {
+    id: id(),
+    code: varchar({ length: 24 }).notNull().unique(),
+    courierId: ref().notNull().references(() => couriers.id),
+    status: varchar({ length: 20 }).$type<HeroAdvanceStatus>().notNull().default('REQUESTED'),
+    amountCents: int().notNull(),
+    repaidCents: cents(),
+    repaymentPct: int().notNull().default(25), // share of each future earning deducted
+    limitCents: cents(), // limit at request time
+    reason: varchar({ length: 500 }),
+    methodId: ref().references(() => heroPayoutMethods.id, { onDelete: 'set null' }),
+    methodType: varchar({ length: 20 }).$type<HeroPayoutMethodType | 'CASH' | null>(),
+    methodDetails: jsonOf<HeroPayoutMethodDetails | null>(),
+    paymentReference: varchar({ length: 120 }),
+    decisionNote: varchar({ length: 500 }),
+    decidedById: ref(),
+    decidedAt: ts(),
+    paidAt: ts(),
+    repaidAt: ts(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('hadv_courier_status_idx').on(t.courierId, t.status), index('hadv_status_idx').on(t.status, t.createdAt)],
+);
+
+export const heroAdvanceRepayments = mysqlTable(
+  'hero_advance_repayments',
+  {
+    id: id(),
+    advanceId: ref().notNull().references(() => heroAdvances.id, { onDelete: 'cascade' }),
+    courierId: ref().notNull().references(() => couriers.id),
+    amountCents: int().notNull(),
+    source: varchar({ length: 20 }).$type<'EARNING' | 'BALANCE' | 'CASH'>().notNull(),
+    orderId: ref(),
+    reference: varchar({ length: 120 }).notNull().unique(), // = ledger transaction reference
+    note: varchar({ length: 300 }),
+    createdById: ref(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('hadvr_advance_idx').on(t.advanceId, t.createdAt)],
+);
+
+/** Peak-day surcharge rules evaluated by the shared `quote()` on top of the rate card. */
+export const surchargeRules = mysqlTable(
+  'surcharge_rules',
+  {
+    id: id(),
+    code: varchar({ length: 30 }).notNull().unique(),
+    nameEn: varchar({ length: 120 }).notNull(),
+    nameAr: varchar({ length: 120 }).notNull(),
+    description: varchar({ length: 500 }),
+    isActive: boolean().notNull().default(true),
+    priority: int().notNull().default(0),
+    effect: varchar({ length: 10 }).$type<SurchargeEffect>().notNull().default('FLAT'),
+    amountCents: cents(),
+    bp: int().notNull().default(0),
+    exclusive: boolean().notNull().default(false),
+    dateFrom: date({ mode: 'string' }),
+    dateTo: date({ mode: 'string' }),
+    weekdays: jsonOf<number[] | null>(),
+    hourFrom: int(),
+    hourTo: int(),
+    zoneIds: jsonOf<string[] | null>(),
+    serviceLevels: jsonOf<string[] | null>(),
+    brandIds: jsonOf<string[] | null>(),
+    minLoad: int(), // busy rule: today's orders in the zone ≥ this
+    heroShareBp: int(),
+    createdById: ref(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('surcharge_active_idx').on(t.isActive, t.priority)],
+);
+
+/** Delivery windows per zone (e.g. 10–1, 1–4, 4–7, 7–10) with a daily capacity and optional price. */
+export const deliverySlots = mysqlTable(
+  'delivery_slots',
+  {
+    id: id(),
+    zoneId: ref().notNull().references(() => zones.id, { onDelete: 'cascade' }),
+    startMinute: int().notNull(), // minutes after midnight, Cairo time
+    endMinute: int().notNull(),
+    capacity: int().notNull().default(20), // parcels per day
+    priceCents: cents(),
+    weekdays: jsonOf<number[] | null>(), // null = every day
+    isActive: boolean().notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('dslot_zone_window_uq').on(t.zoneId, t.startMinute, t.endMinute)],
+);
+
+/** Booked count (and optional capacity override / closure) of one slot on one day. */
+export const deliverySlotDays = mysqlTable(
+  'delivery_slot_days',
+  {
+    id: id(),
+    slotId: ref().notNull().references(() => deliverySlots.id, { onDelete: 'cascade' }),
+    day: date({ mode: 'string' }).notNull(),
+    capacity: int(), // null = the slot's default
+    booked: int().notNull().default(0),
+    isClosed: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('dslotday_uq').on(t.slotId, t.day)],
+);
+
+/** The window an order is booked into, and whether it was delivered inside it. */
+export const orderSlots = mysqlTable(
+  'order_slots',
+  {
+    id: id(),
+    orderId: ref().notNull().unique().references(() => orders.id, { onDelete: 'cascade' }),
+    slotId: ref().notNull().references(() => deliverySlots.id),
+    zoneId: ref().notNull(),
+    day: date({ mode: 'string' }).notNull(),
+    startAt: ts().notNull(),
+    endAt: ts().notNull(),
+    startMinute: int().notNull(),
+    endMinute: int().notNull(),
+    feeCents: cents(),
+    source: varchar({ length: 12 }).$type<'BRAND' | 'CUSTOMER' | 'STAFF'>().notNull().default('BRAND'),
+    changes: int().notNull().default(0),
+    deliveredAt: ts(),
+    adherence: varchar({ length: 10 }).$type<SlotAdherence | null>(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('oslot_day_slot_idx').on(t.day, t.slotId), index('oslot_zone_day_idx').on(t.zoneId, t.day)],
+);
+
+/** Tax identity of a brand as the receiver of ETA e-invoices. */
+export const brandTaxProfiles = mysqlTable('brand_tax_profiles', {
+  brandId: varchar({ length: 32 }).primaryKey().references(() => brands.id, { onDelete: 'cascade' }),
+  receiverType: varchar({ length: 1 }).$type<EtaReceiverType>().notNull().default('B'),
+  taxRegistrationNumber: varchar({ length: 20 }), // 9 digits for businesses
+  nationalId: varchar({ length: 20 }), // natural persons
+  legalName: varchar({ length: 200 }),
+  governate: varchar({ length: 100 }),
+  regionCity: varchar({ length: 100 }),
+  street: varchar({ length: 200 }),
+  buildingNumber: varchar({ length: 50 }),
+  postalCode: varchar({ length: 20 }),
+  email: varchar({ length: 191 }),
+  updatedById: ref(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export type EtaValidationError = { code?: string; message: string; target?: string | null; step?: string | null };
+
+/** E-invoices and credit notes in the Egyptian Tax Authority JSON format, with their submission state. */
+export const etaDocuments = mysqlTable(
+  'eta_documents',
+  {
+    id: id(),
+    internalId: varchar({ length: 50 }).notNull().unique(), // the issuer's own invoice number
+    documentType: varchar({ length: 1 }).$type<EtaDocumentType>().notNull().default('I'),
+    status: varchar({ length: 12 }).$type<EtaDocumentStatus>().notNull().default('DRAFT'),
+    brandId: ref().notNull().references(() => brands.id),
+    settlementId: ref().references(() => settlements.id),
+    parentDocumentId: ref(), // credit note → the invoice it corrects
+    reason: varchar({ length: 500 }),
+    issuedAt: ts().notNull(),
+    netCents: cents(),
+    vatCents: cents(),
+    totalCents: cents(),
+    document: jsonOf<Record<string, unknown>>().notNull(),
+    hashHex: varchar({ length: 64 }), // SHA-256 of the canonical serialisation
+    signedBy: varchar({ length: 20 }), // none | http
+    adapter: varchar({ length: 12 }), // sandbox | eta
+    submissionId: varchar({ length: 100 }),
+    etaUuid: varchar({ length: 100 }),
+    longId: varchar({ length: 200 }),
+    etaStatus: varchar({ length: 30 }),
+    validationErrors: jsonOf<EtaValidationError[] | null>(),
+    attempts: int().notNull().default(0),
+    nextAttemptAt: ts(),
+    lastError: varchar({ length: 1000 }),
+    submittedAt: ts(),
+    validatedAt: ts(),
+    cancelledAt: ts(),
+    cancelReason: varchar({ length: 500 }),
+    createdById: ref(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('eta_status_next_idx').on(t.status, t.nextAttemptAt),
+    index('eta_brand_time_idx').on(t.brandId, t.createdAt),
+    index('eta_settlement_idx').on(t.settlementId),
+  ],
+);
+
+/** Every transaction the payment gateway told us about, and how it reconciles with the ledger. */
+export const paymentTransactions = mysqlTable(
+  'payment_transactions',
+  {
+    id: id(),
+    provider: varchar({ length: 20 }).notNull().default('paymob'),
+    providerTxId: varchar({ length: 80 }).notNull(),
+    kind: varchar({ length: 10 }).$type<'PAYMENT' | 'REFUND' | 'VOID'>().notNull().default('PAYMENT'),
+    mode: varchar({ length: 6 }).$type<'test' | 'live'>().notNull().default('test'),
+    orderId: ref(),
+    amountCents: int().notNull().default(0),
+    currency: varchar({ length: 3 }).notNull().default('EGP'),
+    success: boolean().notNull().default(false),
+    pending: boolean().notNull().default(false),
+    outcome: varchar({ length: 20 }), // what the callback did: paid | paid_late | failed | mismatch …
+    parentTxId: varchar({ length: 80 }), // refund / void → original payment
+    ledgerReference: varchar({ length: 120 }),
+    reconStatus: varchar({ length: 12 }).$type<'PENDING' | 'MATCHED' | 'MISMATCH' | 'RESOLVED'>().notNull().default('PENDING'),
+    reconNote: varchar({ length: 500 }),
+    reconAt: ts(),
+    resolvedById: ref(),
+    raw: jsonOf<Record<string, unknown> | null>(),
+    createdById: ref(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('ptx_provider_tx_uq').on(t.provider, t.providerTxId, t.kind),
+    index('ptx_order_idx').on(t.orderId),
+    index('ptx_recon_idx').on(t.reconStatus, t.createdAt),
+  ],
+);

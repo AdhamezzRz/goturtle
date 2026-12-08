@@ -15,6 +15,7 @@ import type { SettlementRow } from './SettlementsPage';
 import './i18n';
 import '../brands/i18n';
 import { SettlementAdjustments, type AdjustmentLine } from '@/features/money/ops/SettlementAdjustments';
+import { SettlementEInvoice } from '@/features/money2/ops/SettlementEInvoice'; // v1.2 money
 
 type SettlementDetail = SettlementRow & {
   brand: SettlementRow['brand'] & { payoutDetails: Record<string, string> | null; legalName: string | null; taxId: string | null };
@@ -124,6 +125,7 @@ function Inner() {
       </div>
 
       <SettlementAdjustments lines={s.adjustmentLines} totalCents={s.adjustmentsCents} />
+      <SettlementEInvoice settlementId={s.id} status={s.status} />{/* v1.2 money */}
       <Section title={t('ops.settlements.d.lines', { n: String(s.lines.length) })}>
         <DataTable
           columns={columns}

@@ -13,6 +13,7 @@ import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Inpu
 import { Ltr, nameOf, SectionTitle, Segmented, useLocations, useMyBrand, useZones } from '../components/common';
 import type { BrandLocation, DetectZoneResult, MyBrand } from '../components/types';
 import './i18n';
+import { BrandTaxProfile } from '@/features/money2/brand/BrandTaxProfile'; // v1.2 money
 
 const PinMap = lazy(() => import('../components/PinMap'));
 
@@ -24,7 +25,7 @@ export default function SettingsPage() {
     <div>
       <PageHeader title={t('brand.nav.settings')} subtitle={t('brand.settings.subtitle')} />
       <Tabs value={f.tab} onChange={(v) => setF({ tab: v })} className="mb-6" tabs={[{ value: 'profile', label: t('brand.settings.tab.profile') }, { value: 'payout', label: t('brand.settings.tab.payout') }, { value: 'locations', label: t('brand.settings.tab.locations') }]} />
-      {brand.isLoading ? <Skeleton className="h-96 w-full" /> : brand.isError || !brand.data ? <Card><ErrorState error={brand.error} onRetry={() => brand.refetch()} /></Card> : f.tab === 'payout' ? <Payout brand={brand.data} /> : f.tab === 'locations' ? <Locations /> : <Profile brand={brand.data} />}
+      {brand.isLoading ? <Skeleton className="h-96 w-full" /> : brand.isError || !brand.data ? <Card><ErrorState error={brand.error} onRetry={() => brand.refetch()} /></Card> : f.tab === 'payout' ? <><Payout brand={brand.data} /><BrandTaxProfile />{/* v1.2 money */}</> : f.tab === 'locations' ? <Locations /> : <Profile brand={brand.data} />}
     </div>
   );
 }

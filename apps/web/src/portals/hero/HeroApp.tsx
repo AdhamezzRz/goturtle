@@ -20,6 +20,8 @@ const p = {
   // v1.2 growth
   GrowthTraining: lazy(() => import('@/features/growth/hero/HeroTrainingPage')),
   GrowthInvite: lazy(() => import('@/features/growth/hero/HeroInvitePage')),
+  Balance: lazy(() => import('@/features/money2/hero/HeroBalancePage')), // v1.2 money
+  Advance: lazy(() => import('@/features/money2/hero/HeroAdvancePage')), // v1.2 money
 };
 
 export default function HeroApp() {
@@ -49,6 +51,8 @@ export default function HeroApp() {
           {/* v1.2 growth */}
           <Route path="training" element={<p.GrowthTraining />} />
           <Route path="invite" element={<p.GrowthInvite />} />
+          <Route path="balance" element={<p.Balance />} />{/* v1.2 money */}
+          <Route path="advance" element={<p.Advance />} />{/* v1.2 money */}
           <Route path="*" element={<Navigate to="/hero" replace />} />
         </Routes>
       </Suspense>

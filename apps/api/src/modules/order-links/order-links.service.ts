@@ -221,6 +221,7 @@ export class OrderLinksService {
     const q = this.pricing.computeQuote(card, {
       tier: zone.tier, serviceLevel: link.serviceLevel, type: 'DELIVERY', weightGrams: link.weightGrams, paymentMethod: link.paymentMethod,
       codAmountCents: link.codAmountCents, declaredValueCents: 0, feesPaidBy: brand.defaultFeesPaidBy,
+      ...(await this.pricing.quoteExtras({ brandId: brand.id, zoneId: zone.id, serviceLevel: link.serviceLevel })), // v1.2 money
     });
     return {
       zone: this.network.zoneSummary(zone),

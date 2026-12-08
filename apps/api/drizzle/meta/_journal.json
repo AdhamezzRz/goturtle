@@ -45,6 +45,13 @@
       "breakpoints": true
     },
     {
+      "idx": 6,
+      "version": "5",
+      "when": 1795000006000,
+      "tag": "0006_v1_2_money",
+      "breakpoints": true
+    },
+    {
       "idx": 8,
       "version": "5",
       "when": 1795000008000,

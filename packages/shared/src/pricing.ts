@@ -1,5 +1,6 @@
 import { applyBp } from './money';
 import type { OrderType, PricingTier, ServiceLevel, FeesPayer, PaymentMethod } from './enums';
+import { evaluateSurcharges, type SurchargeContext, type SurchargeLine, type SurchargePolicy, type SurchargeRule } from './money2';
 
 export interface RateCard {
   codFeeBp: number;
@@ -22,6 +23,10 @@ export interface QuoteInput {
   codAmountCents: number;
   declaredValueCents?: number;
   feesPaidBy?: FeesPayer;
+  /** v1.2: peak-day surcharge rules evaluated on top of the base shipping fee. */
+  surcharge?: { rules: SurchargeRule[]; context: SurchargeContext; policy?: SurchargePolicy } | null;
+  /** v1.2: price of the delivery time slot the order is booked into. */
+  slotFeeCents?: number;
 }
 
 export interface Quote {
@@ -30,7 +35,12 @@ export interface Quote {
   codFeeCents: number;
   insuranceCents: number;
   exchangeFeeCents: number;
-  extraFeesCents: number; // weight + insurance + exchange
+  extraFeesCents: number; // weight + insurance + exchange + surcharge + time slot
+  /** v1.2: peak-day surcharge (part of extraFeesCents). */
+  surchargeCents: number;
+  /** v1.2: delivery time-slot fee (part of extraFeesCents). */
+  slotFeeCents: number;
+  surcharges: SurchargeLine[];
   subtotalCents: number;
   vatCents: number;
   totalFeesCents: number;
@@ -38,7 +48,7 @@ export interface Quote {
   collectFromRecipientCents: number;
   /** What the brand receives after fees (negative = brand owes GoTurtle). */
   netToBrandCents: number;
-  breakdown: Array<{ key: string; cents: number }>;
+  breakdown: Array<{ key: string; cents: number; details?: SurchargeLine[] }>;
 }
 
 export class PricingError extends Error {}
@@ -75,7 +85,13 @@ export function quote(card: RateCard, input: QuoteInput): Quote {
   const insuranceCents = applyBp(input.declaredValueCents ?? 0, card.insuranceBp);
   const exchangeFeeCents = input.type === 'EXCHANGE' ? card.exchangeFeeCents : 0;
 
-  const extraFeesCents = weightFeeCents + insuranceCents + exchangeFeeCents;
+  const surcharge = input.surcharge
+    ? evaluateSurcharges(input.surcharge.rules, input.surcharge.context, shippingFeeCents, input.surcharge.policy)
+    : { lines: [] as SurchargeLine[], totalCents: 0, cappedCents: 0 };
+  const surchargeCents = surcharge.totalCents;
+  const slotFeeCents = Math.max(0, Math.round(input.slotFeeCents ?? 0));
+
+  const extraFeesCents = weightFeeCents + insuranceCents + exchangeFeeCents + surchargeCents + slotFeeCents;
   const subtotalCents = shippingFeeCents + codFeeCents + extraFeesCents;
   const vatCents = applyBp(subtotalCents, card.vatBp);
   const totalFeesCents = subtotalCents + vatCents;
@@ -91,6 +107,9 @@ export function quote(card: RateCard, input: QuoteInput): Quote {
     insuranceCents,
     exchangeFeeCents,
     extraFeesCents,
+    surchargeCents,
+    slotFeeCents,
+    surcharges: surcharge.lines,
     subtotalCents,
     vatCents,
     totalFeesCents,
@@ -102,6 +121,8 @@ export function quote(card: RateCard, input: QuoteInput): Quote {
       { key: 'cod', cents: codFeeCents },
       { key: 'insurance', cents: insuranceCents },
       { key: 'exchange', cents: exchangeFeeCents },
+      ...(surchargeCents > 0 ? [{ key: 'surcharge', cents: surchargeCents, details: surcharge.lines }] : []),
+      { key: 'slot', cents: slotFeeCents },
       { key: 'vat', cents: vatCents },
     ].filter((l) => l.cents > 0),
   };

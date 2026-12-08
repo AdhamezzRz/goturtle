@@ -44,6 +44,7 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { MarketModule } from './modules/market/market.module'; // v1.2 market
 import { SecurityModule } from './modules/security/security.module'; // v1.2 security
+import { Money2Module } from './modules/payouts/money2.module'; // v1.2 money
 
 @Module({
   imports: [
@@ -90,6 +91,7 @@ import { SecurityModule } from './modules/security/security.module'; // v1.2 sec
     MarketModule, // v1.2 market
     SecurityModule, // v1.2 security
     GrowthModule, // v1.2 growth
+    Money2Module, // v1.2 money
   ],
   providers: [
     BootstrapService,
