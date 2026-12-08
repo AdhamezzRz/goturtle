@@ -25,6 +25,7 @@ export const CompanyAccounts = {
   REVENUE_COD_FEES: { code: '4010', name: 'COD fee revenue', type: 'REVENUE' },
   REVENUE_RETURNS: { code: '4020', name: 'Return fee revenue', type: 'REVENUE' },
   REVENUE_FINANCE: { code: '4030', name: 'Finance fees (early payouts & COD advances)', type: 'REVENUE' },
+  REVENUE_FULFILMENT: { code: '4040', name: 'Fulfilment revenue (storage, pick & pack, inbound handling)', type: 'REVENUE' }, // v1.2 expansion
   REVENUE_OTHER: { code: '4900', name: 'Other income (penalties)', type: 'REVENUE' },
   EXPENSE_COURIER_PAY: { code: '5000', name: 'Hero pay', type: 'EXPENSE' },
   EXPENSE_OPERATIONS: { code: '5100', name: 'Operations expenses', type: 'EXPENSE' },

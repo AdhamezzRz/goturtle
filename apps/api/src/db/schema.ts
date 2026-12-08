@@ -1175,3 +1175,373 @@ export const carrierPartners = mysqlTable('carrier_partners', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+// ---------------------------------------------------------------------------
+//  v1.2 expansion — warehousing & fulfilment (wh_*), hub-to-hub line-haul and intercity (lh_*)
+// ---------------------------------------------------------------------------
+// v1.2 expansion: imports kept inside the block so the whole area is one append.
+import { sql as whSql } from 'drizzle-orm';
+import { check as whCheck } from 'drizzle-orm/mysql-core';
+
+export const WhLocationKind = ['STORAGE', 'RECEIVING', 'PACKING', 'DAMAGED'] as const;
+export type WhLocationKind = (typeof WhLocationKind)[number];
+export const WhInboundStatus = ['ANNOUNCED', 'RECEIVING', 'RECEIVED', 'CANCELLED'] as const;
+export type WhInboundStatus = (typeof WhInboundStatus)[number];
+export const WhMovementType = ['RECEIVED', 'PUT_AWAY', 'RESERVED', 'UNRESERVED', 'PICKED', 'PACKED', 'SHIPPED', 'RETURNED', 'ADJUSTED', 'DAMAGED'] as const;
+export type WhMovementType = (typeof WhMovementType)[number];
+export const WhOrderStatus = ['RESERVED', 'PICKING', 'PICKED', 'HANDED_OFF', 'RETURNED', 'CANCELLED'] as const;
+export type WhOrderStatus = (typeof WhOrderStatus)[number];
+export const WhChargeType = ['INBOUND', 'PICK_PACK', 'STORAGE'] as const;
+export type WhChargeType = (typeof WhChargeType)[number];
+export const LhManifestStatus = ['OPEN', 'IN_TRANSIT', 'RECEIVING', 'COMPLETED', 'CANCELLED'] as const;
+export type LhManifestStatus = (typeof LhManifestStatus)[number];
+export const LhBagStatus = ['OPEN', 'SEALED', 'IN_TRANSIT', 'RECEIVED', 'MISSING'] as const;
+export type LhBagStatus = (typeof LhBagStatus)[number];
+export const LhItemStatus = ['BAGGED', 'IN_TRANSIT', 'RECEIVED', 'DAMAGED', 'MISSING', 'EXTRA'] as const;
+export type LhItemStatus = (typeof LhItemStatus)[number];
+
+/** A fulfilment warehouse lives inside an existing hub (one per hub). */
+export const whWarehouses = mysqlTable('wh_warehouses', {
+  id: id(),
+  code: varchar({ length: 20 }).notNull().unique(), // WH-NSR
+  name: varchar({ length: 120 }).notNull(),
+  nameAr: varchar({ length: 120 }),
+  hubId: ref().notNull().unique().references(() => hubs.id),
+  isActive: boolean().notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Storage bins (zone / aisle / bin) plus the system locations: receiving dock, packing bench, damaged quarantine. */
+export const whLocations = mysqlTable(
+  'wh_locations',
+  {
+    id: id(),
+    warehouseId: ref().notNull().references(() => whWarehouses.id, { onDelete: 'cascade' }),
+    code: varchar({ length: 30 }).notNull(), // A-01-03
+    kind: mysqlEnum(WhLocationKind).notNull().default('STORAGE'),
+    zone: varchar({ length: 10 }),
+    aisle: varchar({ length: 10 }),
+    bin: varchar({ length: 10 }),
+    pickSeq: int().notNull().default(0), // walking order of the pick path
+    isActive: boolean().notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('wh_loc_code_uq').on(t.warehouseId, t.code)],
+);
+
+/** Brand products / SKUs stored by GoTurtle. */
+export const whProducts = mysqlTable(
+  'wh_products',
+  {
+    id: id(),
+    brandId: ref().notNull().references(() => brands.id),
+    sku: varchar({ length: 60 }).notNull(),
+    name: varchar({ length: 200 }).notNull(),
+    barcode: varchar({ length: 60 }),
+    weightGrams: int().notNull().default(500),
+    dimensionsCm: jsonOf<{ l: number; w: number; h: number } | null>(),
+    photoUrl: varchar({ length: 500 }),
+    unitValueCents: cents(), // selling price, used as the default COD / declared value
+    lowStockThreshold: int().notNull().default(0), // alert when available <= threshold (0 = off)
+    isActive: boolean().notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('wh_product_sku_uq').on(t.brandId, t.sku), index('wh_product_barcode_idx').on(t.barcode)],
+);
+
+/** Inbound shipments: the brand announces stock, the warehouse counts it in. */
+export const whInbounds = mysqlTable(
+  'wh_inbounds',
+  {
+    id: id(),
+    code: varchar({ length: 24 }).notNull().unique(), // INB-000042
+    brandId: ref().notNull().references(() => brands.id),
+    warehouseId: ref().notNull().references(() => whWarehouses.id),
+    status: mysqlEnum(WhInboundStatus).notNull().default('ANNOUNCED'),
+    expectedDate: date({ mode: 'string' }),
+    reference: varchar({ length: 100 }), // the brand's own delivery note / waybill
+    notes: varchar({ length: 1000 }),
+    expectedUnits: int().notNull().default(0),
+    receivedUnits: int().notNull().default(0), // sellable units counted in
+    damagedUnits: int().notNull().default(0),
+    receivedAt: ts(),
+    receivedById: ref(),
+    createdById: ref(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('wh_inb_brand_status_idx').on(t.brandId, t.status), index('wh_inb_wh_status_idx').on(t.warehouseId, t.status)],
+);
+
+export const whInboundItems = mysqlTable(
+  'wh_inbound_items',
+  {
+    id: id(),
+    inboundId: ref().notNull().references(() => whInbounds.id, { onDelete: 'cascade' }),
+    productId: ref().notNull().references(() => whProducts.id),
+    expectedQty: int().notNull(),
+    receivedQty: int().notNull().default(0),
+    damagedQty: int().notNull().default(0),
+  },
+  (t) => [uniqueIndex('wh_inb_item_uq').on(t.inboundId, t.productId)],
+);
+
+/**
+ * Units of one product in one location. A cache of the movement ledger
+ * (onHand = Σ onHandDelta, reserved = Σ reservedDelta) that is locked FOR UPDATE on every change.
+ */
+export const whStockBalances = mysqlTable(
+  'wh_stock_balances',
+  {
+    id: id(),
+    productId: ref().notNull().references(() => whProducts.id),
+    locationId: ref().notNull().references(() => whLocations.id),
+    warehouseId: ref().notNull().references(() => whWarehouses.id),
+    brandId: ref().notNull().references(() => brands.id),
+    onHand: int().notNull().default(0),
+    reserved: int().notNull().default(0),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('wh_bal_product_loc_uq').on(t.productId, t.locationId),
+    index('wh_bal_wh_idx').on(t.warehouseId),
+    index('wh_bal_brand_idx').on(t.brandId),
+    whCheck('wh_bal_non_negative', whSql`${t.onHand} >= 0 and ${t.reserved} >= 0 and ${t.reserved} <= ${t.onHand}`),
+  ],
+);
+
+/** The stock ledger: every unit that enters, moves inside or leaves a warehouse. Append-only. */
+export const whStockMovements = mysqlTable(
+  'wh_stock_movements',
+  {
+    id: id(),
+    productId: ref().notNull().references(() => whProducts.id),
+    brandId: ref().notNull().references(() => brands.id),
+    warehouseId: ref().notNull().references(() => whWarehouses.id),
+    locationId: ref().notNull().references(() => whLocations.id),
+    type: mysqlEnum(WhMovementType).notNull(),
+    qty: int().notNull(), // units involved (always positive)
+    onHandDelta: int().notNull().default(0),
+    reservedDelta: int().notNull().default(0),
+    refType: varchar({ length: 20 }), // INBOUND | ORDER | COUNT | MANUAL
+    refId: varchar({ length: 32 }),
+    reason: varchar({ length: 60 }),
+    note: varchar({ length: 500 }),
+    actorId: ref(),
+    actorName: varchar({ length: 150 }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('wh_mov_product_time_idx').on(t.productId, t.createdAt),
+    index('wh_mov_brand_time_idx').on(t.brandId, t.createdAt),
+    index('wh_mov_ref_idx').on(t.refType, t.refId),
+  ],
+);
+
+/** What the brand wants delivered from stock; kept as JSON until the parcel is packed and the delivery order exists. */
+export type WhDeliveryRequest = {
+  recipient: { name: string; phone: string; altPhone?: string | null };
+  address: { line: string; building?: string | null; floor?: string | null; apartment?: string | null; landmark?: string | null; zoneId?: string | null; lat?: number | null; lng?: number | null };
+  paymentMethod: 'COD' | 'PREPAID';
+  codAmountCents: number;
+  serviceLevel?: 'STANDARD' | 'SAME_DAY' | 'EXPRESS' | 'SCHEDULED';
+  scheduledDate?: string | null;
+  feesPaidBy?: 'BRAND' | 'RECIPIENT';
+  allowOpening?: boolean;
+  isFragile?: boolean;
+  notes?: string | null;
+};
+
+/** Fulfilment orders: reserve → pick → pack → handed to the normal delivery flow (orders.id). */
+export const whOrders = mysqlTable(
+  'wh_orders',
+  {
+    id: id(),
+    code: varchar({ length: 24 }).notNull().unique(), // FO-000042
+    brandId: ref().notNull().references(() => brands.id),
+    warehouseId: ref().notNull().references(() => whWarehouses.id),
+    status: mysqlEnum(WhOrderStatus).notNull().default('RESERVED'),
+    brandReference: varchar({ length: 100 }),
+    recipientName: varchar({ length: 150 }).notNull(),
+    recipientPhone: varchar({ length: 20 }).notNull(),
+    delivery: jsonOf<WhDeliveryRequest>().notNull(),
+    unitsCount: int().notNull().default(0),
+    weightGrams: int().notNull().default(0),
+    orderId: ref().references(() => orders.id), // the delivery order created at hand-off
+    trackingNumber: varchar({ length: 16 }),
+    notes: varchar({ length: 1000 }),
+    pickedAt: ts(),
+    handedOffAt: ts(),
+    returnedAt: ts(),
+    cancelledAt: ts(),
+    createdById: ref(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('wh_order_brand_ref_uq').on(t.brandId, t.brandReference),
+    index('wh_order_brand_status_idx').on(t.brandId, t.status),
+    index('wh_order_wh_status_idx').on(t.warehouseId, t.status),
+    index('wh_order_order_idx').on(t.orderId),
+  ],
+);
+
+export const whOrderItems = mysqlTable(
+  'wh_order_items',
+  {
+    id: id(),
+    fulfillmentId: ref().notNull().references(() => whOrders.id, { onDelete: 'cascade' }),
+    productId: ref().notNull().references(() => whProducts.id),
+    qty: int().notNull(),
+    pickedQty: int().notNull().default(0),
+    restockedQty: int().notNull().default(0), // came back and returned to sellable stock
+    damagedQty: int().notNull().default(0), // came back damaged
+  },
+  (t) => [uniqueIndex('wh_order_item_uq').on(t.fulfillmentId, t.productId)],
+);
+
+/** Which bin each reserved unit will be picked from (the pick list). */
+export const whAllocations = mysqlTable(
+  'wh_allocations',
+  {
+    id: id(),
+    fulfillmentId: ref().notNull().references(() => whOrders.id, { onDelete: 'cascade' }),
+    itemId: ref().notNull().references(() => whOrderItems.id, { onDelete: 'cascade' }),
+    productId: ref().notNull().references(() => whProducts.id),
+    locationId: ref().notNull().references(() => whLocations.id),
+    qty: int().notNull(),
+    pickedQty: int().notNull().default(0),
+  },
+  (t) => [index('wh_alloc_order_idx').on(t.fulfillmentId), index('wh_alloc_loc_idx').on(t.locationId)],
+);
+
+/** Fulfilment fees charged to the brand wallet (one row per ledger posting, same idempotent reference). */
+export const whCharges = mysqlTable(
+  'wh_charges',
+  {
+    id: id(),
+    brandId: ref().notNull().references(() => brands.id),
+    type: mysqlEnum(WhChargeType).notNull(),
+    reference: varchar({ length: 120 }).notNull().unique(), // = ledger_transactions.reference
+    day: date({ mode: 'string' }).notNull(), // Cairo business day
+    units: int().notNull().default(0),
+    feeCents: cents(),
+    vatCents: cents(),
+    totalCents: cents(),
+    refId: varchar({ length: 32 }), // inbound / fulfilment order
+    description: varchar({ length: 300 }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('wh_charge_brand_time_idx').on(t.brandId, t.createdAt), index('wh_charge_type_day_idx').on(t.type, t.day)],
+);
+
+/** A metro area ("city" in the Ops filters): Greater Cairo, Alexandria … groups the cities that are served without a line-haul. */
+export const lhMetros = mysqlTable('lh_metros', {
+  id: id(),
+  code: varchar({ length: 20 }).notNull().unique(), // CAI, ALX
+  nameEn: varchar({ length: 100 }).notNull(),
+  nameAr: varchar({ length: 100 }).notNull(),
+  gatewayHubId: ref().references(() => hubs.id), // where line-haul trucks load and unload
+  isActive: boolean().notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const lhMetroCities = mysqlTable(
+  'lh_metro_cities',
+  {
+    cityId: varchar({ length: 32 }).primaryKey().references(() => cities.id, { onDelete: 'cascade' }),
+    metroId: ref().notNull().references(() => lhMetros.id, { onDelete: 'cascade' }),
+  },
+  (t) => [index('lh_metro_city_idx').on(t.metroId)],
+);
+
+/** Intercity lane: which rate-card tier prices it and what we promise door to door. */
+export const lhLanes = mysqlTable(
+  'lh_lanes',
+  {
+    id: id(),
+    originMetroId: ref().notNull().references(() => lhMetros.id, { onDelete: 'cascade' }),
+    destMetroId: ref().notNull().references(() => lhMetros.id, { onDelete: 'cascade' }),
+    tier: mysqlEnum(PricingTier).notNull().default('D'),
+    promiseHours: int().notNull().default(48),
+    cutoffHour: int().notNull().default(16), // Cairo hour; later orders ride the next day's truck
+    isActive: boolean().notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('lh_lane_uq').on(t.originMetroId, t.destMetroId)],
+);
+
+/** A truck run between two hubs carrying sealed bags. */
+export const lhManifests = mysqlTable(
+  'lh_manifests',
+  {
+    id: id(),
+    code: varchar({ length: 24 }).notNull().unique(), // TM-000042
+    originHubId: ref().notNull().references(() => hubs.id),
+    destHubId: ref().notNull().references(() => hubs.id),
+    status: mysqlEnum(LhManifestStatus).notNull().default('OPEN'),
+    vehicleType: varchar({ length: 20 }),
+    vehiclePlate: varchar({ length: 20 }),
+    driverName: varchar({ length: 120 }),
+    driverPhone: varchar({ length: 20 }),
+    notes: varchar({ length: 1000 }),
+    bagsCount: int().notNull().default(0),
+    ordersCount: int().notNull().default(0),
+    receivedCount: int().notNull().default(0),
+    missingCount: int().notNull().default(0),
+    extraCount: int().notNull().default(0),
+    damagedCount: int().notNull().default(0),
+    dispatchedAt: ts(),
+    arrivedAt: ts(),
+    completedAt: ts(),
+    dispatchedById: ref(),
+    receivedById: ref(),
+    createdById: ref(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('lh_man_origin_status_idx').on(t.originHubId, t.status), index('lh_man_dest_status_idx').on(t.destHubId, t.status)],
+);
+
+export const lhBags = mysqlTable(
+  'lh_bags',
+  {
+    id: id(),
+    code: varchar({ length: 24 }).notNull().unique(), // BG-000042
+    originHubId: ref().notNull().references(() => hubs.id),
+    destHubId: ref().notNull().references(() => hubs.id),
+    manifestId: ref().references(() => lhManifests.id, { onDelete: 'set null' }),
+    status: mysqlEnum(LhBagStatus).notNull().default('OPEN'),
+    sealNumber: varchar({ length: 40 }),
+    ordersCount: int().notNull().default(0),
+    sealedAt: ts(),
+    receivedAt: ts(),
+    createdById: ref(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('lh_bag_manifest_idx').on(t.manifestId), index('lh_bag_origin_status_idx').on(t.originHubId, t.status)],
+);
+
+/** One order riding in a bag (bagId null = scanned at the destination without being on the manifest). */
+export const lhItems = mysqlTable(
+  'lh_items',
+  {
+    id: id(),
+    bagId: ref().references(() => lhBags.id, { onDelete: 'cascade' }),
+    manifestId: ref().references(() => lhManifests.id, { onDelete: 'set null' }),
+    orderId: ref().notNull().references(() => orders.id, { onDelete: 'cascade' }),
+    status: mysqlEnum(LhItemStatus).notNull().default('BAGGED'),
+    note: varchar({ length: 500 }),
+    scannedById: ref(),
+    receivedById: ref(),
+    receivedAt: ts(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('lh_item_order_idx').on(t.orderId, t.status), index('lh_item_bag_idx').on(t.bagId), index('lh_item_manifest_idx').on(t.manifestId, t.status)],
+);

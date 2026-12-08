@@ -18,7 +18,7 @@ export const ALLOWED_MIME: Record<string, string> = {
   'application/vnd.ms-excel': '.csv',
 };
 
-export const FILE_PURPOSES = ['pod_photo', 'signature', 'courier_document', 'handover_proof', 'logo', 'ticket_attachment', 'attempt_photo', 'avatar'] as const;
+export const FILE_PURPOSES = ['pod_photo', 'signature', 'courier_document', 'handover_proof', 'logo', 'ticket_attachment', 'attempt_photo', 'avatar', 'product_photo' /* v1.2 expansion */] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
 /**
