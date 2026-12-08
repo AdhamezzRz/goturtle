@@ -49,7 +49,7 @@ export function NextStopOverlay({ outcome, onGo, onClose }: { outcome: StopOutco
     <div className="fixed inset-0 z-50 flex animate-fade-in justify-center bg-ink-950/70" role="dialog" aria-modal="true" aria-labelledby="gt-outcome-title">
       <div className="flex h-full w-full max-w-lg flex-col overflow-y-auto overscroll-contain bg-ink-50 dark:bg-ink-950">
         <ResultBanner outcome={outcome} />
-        {outcome.next ? <NextStop outcome={outcome} next={outcome.next} onGo={onGo} onClose={onClose} /> : <RouteDone outcome={outcome} onClose={onClose} />}
+        {outcome.next ? <NextStop outcome={outcome} next={outcome.next} onGo={onGo} onClose={onClose} /> : outcome.today ? <RouteDone outcome={outcome} onClose={onClose} /> : <UnknownNext onClose={onClose} />}
       </div>
     </div>,
     document.body,
@@ -226,6 +226,19 @@ function RouteDone({ outcome, onClose }: { outcome: StopOutcome; onClose: () => 
           {t('hero.done.backToday')}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Offline with no saved agenda: we can't tell what's next — send them back to Today rather than claim the route is done. */
+function UnknownNext({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-1 flex-col px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-8 text-center">
+      <p className="text-sm text-ink-600 dark:text-ink-300">{t('hero.next.unknown')}</p>
+      <button type="button" onClick={onClose} className="mt-auto flex h-16 w-full items-center justify-center rounded-2xl bg-turtle-600 text-lg font-bold text-white shadow-pop">
+        {t('hero.done.backToday')}
+      </button>
     </div>
   );
 }

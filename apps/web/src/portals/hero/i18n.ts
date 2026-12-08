@@ -538,6 +538,7 @@ registerDictionary({
   'hero.next.inS': { en: 'in {s}s', ar: 'خلال {s} ث' },
   'hero.next.stay': { en: 'Stay here', ar: 'خليني هنا' },
   'hero.next.routeDone': { en: 'Route done!', ar: 'خلصت المسار!' },
+  'hero.next.unknown': { en: 'Your list will refresh when signal is back. Go back to Today to pick your next stop.', ar: 'القايمة هتتحدّث لما الشبكة ترجع. ارجع للنهارده واختار المحطة الجاية.' },
   'hero.next.returnsLeft': { en: 'Bring the {n} return parcel(s) back and hand over your cash.', ar: 'رجّع الـ {n} شحنة المرتجعة وسلّم النقدية.' },
   'hero.next.pickupsLeft': { en: 'You still have {n} pickup(s) today.', ar: 'لسه عندك {n} استلام النهارده.' },
   'hero.next.delivered': { en: 'Delivered', ar: 'اتسلمت' },

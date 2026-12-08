@@ -175,7 +175,8 @@ export async function fetchToday(qc: ReturnType<typeof useQueryClient>): Promise
     qc.setQueryData(['hero', 'today'], data);
     writeCache(['hero', 'today'], data);
   } catch {
-    data = qc.getQueryData<Today>(['hero', 'today']);
+    // Offline: memory first, then the copy saved on the phone (app reopened straight on a stop).
+    data = qc.getQueryData<Today>(['hero', 'today']) ?? readCache<Today>(['hero', 'today'])?.data;
   }
   return data && overlayToday(data, getOutbox());
 }
