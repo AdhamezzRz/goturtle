@@ -71,6 +71,48 @@ export const onSessionChange = (fn: () => void) => {
   };
 };
 
+/** User id (JWT `sub`) of the signed-in session, or null. Works offline (no request). */
+export function sessionSubject(): string | null {
+  const token = sessionStore.user()?.accessToken;
+  if (!token) return null;
+  try {
+    return (JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { sub?: string }).sub ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- server clock
+// Phone clocks drift; offline actions are stamped with the server's clock (last
+// seen offset from the `Date` response header, remembered across app restarts).
+const CLOCK_KEY = 'gt.clockOffset';
+let clockOffsetMs = (() => {
+  try {
+    return Number(localStorage.getItem(CLOCK_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+})();
+
+function noteServerDate(res: Response, sentAt: number) {
+  const header = res.headers.get('date');
+  const server = header ? Date.parse(header) : NaN;
+  if (!Number.isFinite(server)) return;
+  // The header has 1 s resolution: only correct a real drift.
+  const offset = server + 500 - (sentAt + Date.now()) / 2;
+  const next = Math.abs(offset) < 5_000 ? 0 : Math.round(offset);
+  if (next === clockOffsetMs) return;
+  clockOffsetMs = next;
+  try {
+    localStorage.setItem(CLOCK_KEY, String(next));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Now, on the server's clock (best effort). */
+export const serverNow = () => Date.now() + clockOffsetMs;
+
 let refreshing: Promise<boolean> | null = null;
 
 async function refreshUserSession(): Promise<boolean> {
@@ -137,12 +179,14 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}, 
   }
 
   let res: Response;
+  const sentAt = Date.now();
   try {
     res = await fetch(`${API_BASE}${path}${buildQuery(opts.query)}`, { method: opts.method ?? 'GET', headers, body, signal: opts.signal });
   } catch (err) {
     if ((err as Error).name === 'AbortError') throw err;
     throw new ApiError(0, 'NETWORK', 'Network error — check your connection');
   }
+  noteServerDate(res, sentAt);
 
   if (res.status === 401 && auth === 'user' && !retried && sessionStore.user()?.refreshToken) {
     if (await refreshUserSession()) return api<T>(path, opts, true);

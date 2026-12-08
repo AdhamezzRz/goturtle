@@ -1,14 +1,14 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  Building2, CircleAlert, Clock, Copy, Hand, KeyRound, MapPin, MessageCircle, Navigation, Package, PackageCheck, PenLine, Play, Send, ShieldCheck, Store,
+  Building2, CircleAlert, Clock, CloudUpload, Copy, Hand, KeyRound, MapPin, MessageCircle, Navigation, Package, PackageCheck, PenLine, Play, Send, ShieldCheck, Store,
   TriangleAlert, Undo2, Warehouse, X,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { FailureReason } from '@goturtle/shared';
 import { useAuth } from '@/lib/auth';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, serverNow } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { cairoToday, dateOnly, dateTime, money, parseEgp, timeOnly } from '@/lib/format';
 import { useOnline } from '@/lib/hooks';
@@ -22,10 +22,14 @@ import { feedback } from '@/lib/feedback';
 import { FAILURE_REASONS } from '../components/reasons';
 import { fetchToday, useHeroMutation, useInvalidateHero, useStop } from '../lib/queries';
 import { currentPosition } from '../lib/geo';
-import { uploadPhoto } from '../lib/media';
+import { submitHeroAction, useOutbox } from '../lib/outbox';
+import { StopSyncCard } from '../components/SyncStatus';
 import { nextStop } from '../lib/agenda';
 import { addDays, minutesLabel, telLink, whatsappLink } from '../lib/util';
 import type { DeliverBody, FailBody, StopDetail } from '../types';
+
+/** The moment the hero tapped confirm, on the server's clock (sent as occurredAt when the action syncs later). */
+const tapTime = () => new Date(serverNow()).toISOString();
 import { FailIntegrityPanel, HeroCallAction } from '@/features/integrity/hero/HeroCalls';
 import { useDoorPayment } from '@/features/money/hero/DoorPayment';
 import { HeroPreferencesBanner } from '@/features/customer/hero/HeroPreferencesBanner'; // v1.2 customer
@@ -43,18 +47,19 @@ export default function StopPage() {
   const [sheet, setSheet] = useState<'deliver' | 'fail' | 'returned' | null>(null);
   const [confirm, setConfirm] = useState<'hub' | 'returnOut' | null>(null);
   const [done, setDone] = useState<StopOutcome | null>(null);
+  const waiting = useOutbox().find((i) => i.orderId === orderId);
 
   const refreshAll = () => {
     invalidate(['hero', 'stop', orderId]);
   };
 
   // Post-action flow: haptic/sound, then the next stop card (or the route summary on the last stop).
-  const finish = async (kind: StopOutcome['kind'], title: string, subtitle: string) => {
+  const finish = async (kind: StopOutcome['kind'], title: string, subtitle: string, savedOffline = false) => {
     feedback(kind === 'failed' ? 'warning' : 'success');
     setSheet(null);
-    refreshAll();
+    if (!savedOffline) refreshAll();
     const fresh = await fetchToday(qc);
-    setDone({ kind, title, subtitle, today: fresh, next: nextStop(fresh, orderId) });
+    setDone({ kind, title, subtitle, savedOffline, today: fresh, next: nextStop(fresh, orderId) });
   };
 
   const outForDelivery = useHeroMutation(async () => api<StopDetail>(`/hero/tasks/orders/${orderId}/out-for-delivery`, { method: 'POST', body: { ...(await currentPosition()) } }), {
@@ -112,6 +117,9 @@ export default function StopPage() {
         }
         end={<StatusBadge status={s.status} />}
       />
+
+      {/* Done on this phone, not yet on the server (or refused): say so first. */}
+      {waiting && <StopSyncCard item={waiting} className="mb-4" />}
 
       {/* What to collect */}
       {s.collectCents > 0 ? (
@@ -249,7 +257,7 @@ export default function StopPage() {
         </dl>
       </Panel>
 
-      <StatusFooter s={s} />
+      {!waiting && <StatusFooter s={s} />}
 
       {/* Actions by status */}
       {(s.actions.deliver || s.actions.outForDelivery || s.actions.returnToHub || s.actions.startReturn || s.actions.returned) && (
@@ -292,16 +300,16 @@ export default function StopPage() {
         open={sheet === 'deliver'}
         onClose={() => setSheet(null)}
         stop={s}
-        onDone={(collected) =>
-          void finish('delivered', t('hero.done.delivered'), collected > 0 ? t('hero.done.collected', { amount: money(collected) }) : t('hero.done.deliveredPrepaid'))
+        onDone={(collected, savedOffline) =>
+          void finish('delivered', t('hero.done.delivered'), collected > 0 ? t('hero.done.collected', { amount: money(collected) }) : t('hero.done.deliveredPrepaid'), savedOffline)
         }
       />
       <FailSheet
         open={sheet === 'fail'}
         onClose={() => setSheet(null)}
         stop={s}
-        onDone={(res, reason) =>
-          void finish('failed', t('hero.done.failed'), res.status === 'RETURN_PENDING' ? t('hero.done.failedReturn') : t(`hero.reason.${reason}`))
+        onDone={(status, reason, savedOffline) =>
+          void finish('failed', t('hero.done.failed'), status === 'RETURN_PENDING' ? t('hero.done.failedReturn') : t(`hero.reason.${reason}`), savedOffline)
         }
       />
       <ReturnedSheet open={sheet === 'returned'} onClose={() => setSheet(null)} stop={s} onDone={() => void finish('returned', t('hero.done.returned'), brandName)} />
@@ -353,9 +361,23 @@ function StatusFooter({ s }: { s: StopDetail }) {
   return null;
 }
 
+/** Offline in a deliver / fail sheet: it still works — the action is kept on the phone. */
+function OfflineSaveHint({ children }: { children?: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-900">
+      <CloudUpload className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>
+        {t('hero.offline.saveHint')}
+        {children && <span className="mt-1 block font-semibold">{children}</span>}
+      </span>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- deliver
 
-function DeliverSheet({ open, onClose, stop, onDone }: { open: boolean; onClose: () => void; stop: StopDetail; onDone: (collectedCents: number) => void }) {
+function DeliverSheet({ open, onClose, stop, onDone }: { open: boolean; onClose: () => void; stop: StopDetail; onDone: (collectedCents: number, savedOffline: boolean) => void }) {
   const { t } = useI18n();
   const online = useOnline();
   const due = stop.collectCents;
@@ -364,6 +386,7 @@ function DeliverSheet({ open, onClose, stop, onDone }: { open: boolean; onClose:
   const [otpError, setOtpError] = useState<string | null>(null);
   const [receivedBy, setReceivedBy] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [withSignature, setWithSignature] = useState(false);
   const [hasInk, setHasInk] = useState(false);
@@ -379,6 +402,7 @@ function DeliverSheet({ open, onClose, stop, onDone }: { open: boolean; onClose:
     setOtpError(null);
     setReceivedBy('');
     setPhoto(null);
+    setPhotoFile(null);
     setWithSignature(false);
     setHasInk(false);
     setNote('');
@@ -401,25 +425,37 @@ function DeliverSheet({ open, onClose, stop, onDone }: { open: boolean; onClose:
     },
   });
 
+  // Online: sent now. No signal (or it drops on the way): saved on the phone with the
+  // GPS fix and the tap time, then synced in order — see lib/outbox.
   const deliver = useHeroMutation(
     async () => {
-      let signatureUrl: string | undefined;
-      if (withSignature && sig.current && !sig.current.isEmpty()) signatureUrl = await uploadPhoto(await sig.current.toFile(), 'signature');
+      const occurredAt = tapTime();
+      const signature = withSignature && sig.current && !sig.current.isEmpty() ? await sig.current.toFile() : null;
       const body: DeliverBody = {
         collectedCents: due,
         otp: stop.otpRequired ? otp.trim() : undefined,
         podPhotoUrl: photo ?? undefined,
-        signatureUrl,
         receivedBy: receivedBy.trim() || undefined,
         note: note.trim() || undefined,
         ...door.body,
         ...(await currentPosition()),
       };
-      return api<StopDetail>(`/hero/tasks/orders/${stop.id}/deliver`, { method: 'POST', body });
+      return submitHeroAction({
+        kind: 'deliver',
+        orderId: stop.id,
+        body,
+        photo: photo ? null : photoFile,
+        signature,
+        occurredAt,
+        outcome: 'DELIVERED',
+        collectCents: due,
+        cashCents: door.isDigital ? 0 : due,
+        label: { recipientName: stop.recipient.name, trackingNumber: stop.trackingNumber, otpRequired: stop.otpRequired },
+      });
     },
     {
       silentError: true,
-      onSuccess: () => onDone(due),
+      onSuccess: (r) => onDone(due, r.mode === 'queued'),
     },
   );
 
@@ -431,7 +467,7 @@ function DeliverSheet({ open, onClose, stop, onDone }: { open: boolean; onClose:
       },
     });
 
-  const canSubmit = online && amountOk && otpOk && !photoBusy && door.ready;
+  const canSubmit = amountOk && otpOk && !photoBusy && door.ready;
 
   return (
     <Sheet
@@ -441,7 +477,7 @@ function DeliverSheet({ open, onClose, stop, onDone }: { open: boolean; onClose:
       subtitle={<span>{stop.recipient.name} · <Ltr>{stop.trackingNumber}</Ltr></span>}
       footer={
         <div className="space-y-2 pb-1">
-          {!online && <OfflineBlock />}
+          {!online && <OfflineSaveHint />}
           <Button size="xl" block disabled={!canSubmit} loading={deliver.isPending} icon={<PackageCheck className="h-6 w-6" />} onClick={submit}>
             {due > 0 ? t('hero.deliver.confirmCollect', { amount: money(due) }) : t('hero.deliver.confirm')}
           </Button>
@@ -506,6 +542,11 @@ function DeliverSheet({ open, onClose, stop, onDone }: { open: boolean; onClose:
                 <Button variant="ghost" className="mt-1 h-11" icon={<Send className="h-4 w-4" />} disabled={cooldown > 0 || !online} loading={resend.isPending} onClick={() => resend.mutate(undefined)}>
                   {cooldown > 0 ? t('hero.otp.wait', { s: cooldown }) : t('hero.otp.resend')}
                 </Button>
+                {!online && (
+                  <p className="mt-1 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-900">
+                    <TriangleAlert className="h-5 w-5 shrink-0" /> {t('hero.offline.otpWarn')}
+                  </p>
+                )}
               </div>
             )}
           </Field>
@@ -529,7 +570,7 @@ function DeliverSheet({ open, onClose, stop, onDone }: { open: boolean; onClose:
           )}
         </Field>
 
-        <PhotoInput purpose="pod_photo" label={t('hero.deliver.photo')} value={photo} onChange={setPhoto} onBusy={setPhotoBusy} />
+        <PhotoInput purpose="pod_photo" label={t('hero.deliver.photo')} value={photo} onChange={setPhoto} onFile={setPhotoFile} onBusy={setPhotoBusy} />
 
         {withSignature ? (
           <div>
@@ -553,12 +594,13 @@ function DeliverSheet({ open, onClose, stop, onDone }: { open: boolean; onClose:
 
 // ---------------------------------------------------------------- failed attempt
 
-function FailSheet({ open, onClose, stop, onDone }: { open: boolean; onClose: () => void; stop: StopDetail; onDone: (res: StopDetail, reason: FailureReason) => void }) {
+function FailSheet({ open, onClose, stop, onDone }: { open: boolean; onClose: () => void; stop: StopDetail; onDone: (status: string, reason: FailureReason, savedOffline: boolean) => void }) {
   const { t } = useI18n();
   const online = useOnline();
   const [reason, setReason] = useState<FailureReason | null>(null);
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [day, setDay] = useState<string | null>(null);
 
@@ -567,6 +609,7 @@ function FailSheet({ open, onClose, stop, onDone }: { open: boolean; onClose: ()
     setReason(null);
     setNote('');
     setPhoto(null);
+    setPhotoFile(null);
     setDay(null);
   }, [open, stop.id]);
 
@@ -578,10 +621,22 @@ function FailSheet({ open, onClose, stop, onDone }: { open: boolean; onClose: ()
 
   const fail = useHeroMutation(
     async () => {
-      const body: FailBody = { reason: reason!, note: note.trim() || undefined, photoUrl: photo ?? undefined, rescheduleDate: willReturn ? undefined : day ?? undefined, ...(await currentPosition()) };
-      return api<StopDetail>(`/hero/tasks/orders/${stop.id}/fail`, { method: 'POST', body });
+      const occurredAt = tapTime();
+      const rescheduleDate = willReturn ? undefined : day ?? undefined;
+      const body: FailBody = { reason: reason!, note: note.trim() || undefined, photoUrl: photo ?? undefined, rescheduleDate, ...(await currentPosition()) };
+      return submitHeroAction({
+        kind: 'fail',
+        orderId: stop.id,
+        body,
+        photo: photo ? null : photoFile,
+        occurredAt,
+        outcome: willReturn ? 'RETURN_PENDING' : rescheduleDate ? 'RESCHEDULED' : 'FAILED_ATTEMPT',
+        collectCents: stop.collectCents,
+        cashCents: 0,
+        label: { recipientName: stop.recipient.name, trackingNumber: stop.trackingNumber, otpRequired: stop.otpRequired, reason: reason! },
+      });
     },
-    { onSuccess: (res) => onDone(res, reason!) },
+    { onSuccess: (r) => onDone(r.mode === 'sent' ? r.res.status : r.item.outcome, reason!, r.mode === 'queued') },
   );
 
   return (
@@ -593,8 +648,8 @@ function FailSheet({ open, onClose, stop, onDone }: { open: boolean; onClose: ()
       subtitle={<span>{stop.recipient.name} · {t('hero.stop.attempts', { n: stop.attempts + 1, max: stop.maxAttempts })}</span>}
       footer={
         <div className="space-y-2 pb-1">
-          {!online && <OfflineBlock />}
-          <Button variant="danger" size="xl" block disabled={!reason || (noteRequired && !note.trim()) || photoBusy || !online} loading={fail.isPending} onClick={() => fail.mutate(undefined)}>
+          {!online && <OfflineSaveHint>{reason === 'CUSTOMER_UNREACHABLE' || reason === 'CUSTOMER_NOT_PRESENT' ? t('hero.offline.callsWarn') : undefined}</OfflineSaveHint>}
+          <Button variant="danger" size="xl" block disabled={!reason || (noteRequired && !note.trim()) || photoBusy} loading={fail.isPending} onClick={() => fail.mutate(undefined)}>
             {t('hero.fail.confirm')}
           </Button>
         </div>
@@ -663,7 +718,7 @@ function FailSheet({ open, onClose, stop, onDone }: { open: boolean; onClose: ()
           {(id) => <Textarea id={id} rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder={t('hero.fail.notePh')} />}
         </Field>
 
-        <PhotoInput purpose="attempt_photo" label={t('hero.fail.photo')} value={photo} onChange={setPhoto} onBusy={setPhotoBusy} />
+        <PhotoInput purpose="attempt_photo" label={t('hero.fail.photo')} value={photo} onChange={setPhoto} onFile={setPhotoFile} onBusy={setPhotoBusy} />
       </div>
     </Sheet>
   );

@@ -2479,3 +2479,30 @@ export const lhItems = mysqlTable(
   },
   (t) => [index('lh_item_order_idx').on(t.orderId, t.status), index('lh_item_bag_idx').on(t.bagId), index('lh_item_manifest_idx').on(t.manifestId, t.status)],
 );
+
+// ---------------------------------------------------------------------------
+//  Hero offline-first actions
+// ---------------------------------------------------------------------------
+
+/**
+ * Idempotency keys of hero actions (deliver, failed attempt, returns) replayed by
+ * the hero app's offline outbox. A replay with the same key returns the current
+ * stop instead of applying the action twice. PENDING = being applied right now.
+ */
+export const heroClientActions = mysqlTable(
+  'hero_client_actions',
+  {
+    id: id(),
+    courierId: ref().notNull().references(() => couriers.id, { onDelete: 'cascade' }),
+    clientActionId: varchar({ length: 64 }).notNull(),
+    orderId: ref().notNull().references(() => orders.id, { onDelete: 'cascade' }),
+    action: varchar({ length: 20 }).notNull(), // deliver | fail | returned | return_out | return_to_hub
+    state: varchar({ length: 10 }).notNull().default('PENDING'), // PENDING | APPLIED
+    resultStatus: varchar({ length: 30 }), // order status after the action
+    occurredAt: ts(), // when the hero did it (offline), null = when received
+    appliedAt: ts(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('hero_client_actions_uq').on(t.courierId, t.clientActionId), index('hero_client_actions_order_idx').on(t.orderId)],
+);

@@ -48,6 +48,11 @@ export interface TransitionOptions {
   /** Override the clock (demo seed backfill). */
   at?: Date;
   /**
+   * When the actor really did it (hero action replayed from the offline outbox).
+   * Timestamps use it like `at`, but unlike a backfill every guard still applies.
+   */
+  occurredAt?: Date;
+  /**
    * Feature-specific data for registered guards/effects, e.g.
    * `{ heroPosition: { lat, lng } }`, `{ collection: { method: 'INSTAPAY', reference } }`.
    * Keys are namespaced by the module that reads them.
@@ -146,7 +151,7 @@ export class OrderWorkflowService {
     const from = order.status;
     this.assertAllowed(order, to, actor);
     for (const g of this.guards) await g.fn({ tx, fx, order, to, actor, opts });
-    const now = opts.at ?? new Date();
+    const now = opts.at ?? opts.occurredAt ?? new Date();
 
     const patch: Partial<OrderInsert> = { status: to };
     const requireCourier = (candidate: string | null | undefined): string => {

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { api, sessionStore, type RequestOptions } from '@/lib/api';
 import { usePollInterval } from '@/lib/hooks';
@@ -7,6 +7,8 @@ import { errorMessage } from '@/i18n';
 import type {
   Achievements, Dashboard, Earnings, Handover, HeroDocument, Leaderboard, Paged, Payout, PickupDetail, Profile, RunsheetDetail, ShiftList, StopDetail, Today, Wallet,
 } from '../types';
+import { getOutbox, useOutbox } from './outbox';
+import { overlayDashboard, overlayStop, overlayToday } from './offline-overlay';
 
 /**
  * Hero data layer.
@@ -52,6 +54,12 @@ function writeCache(key: QueryKey, data: unknown) {
   }
 }
 
+/** Updates a hero screen in the cache and on the phone (e.g. right after the server confirmed an action). */
+export function setHeroCache<T>(qc: ReturnType<typeof useQueryClient>, key: QueryKey, update: (old: T) => T) {
+  const next = qc.setQueryData<T>(key, (old) => (old === undefined ? old : update(old)));
+  if (next !== undefined) writeCache(key, next);
+}
+
 /** Removes every persisted hero screen (sign-out). */
 export function clearHeroCache() {
   try {
@@ -76,7 +84,7 @@ try {
   /* storage unavailable */
 }
 
-interface HeroQueryOptions {
+interface HeroQueryOptions<T> {
   query?: RequestOptions['query'];
   /** Poll interval in ms (paused while the tab is hidden). */
   poll?: number;
@@ -84,9 +92,11 @@ interface HeroQueryOptions {
   persist?: boolean;
   enabled?: boolean;
   staleTime?: number;
+  /** View transform (offline overlay); the cache keeps the server data. */
+  select?: (data: T) => T;
 }
 
-export function useHeroQuery<T>(key: QueryKey, path: string, opts: HeroQueryOptions = {}) {
+export function useHeroQuery<T>(key: QueryKey, path: string, opts: HeroQueryOptions<T> = {}) {
   const persist = opts.persist ?? true;
   const interval = usePollInterval(opts.poll ?? 0);
   const fullKey = ['hero', ...key];
@@ -105,15 +115,31 @@ export function useHeroQuery<T>(key: QueryKey, path: string, opts: HeroQueryOpti
     refetchInterval: opts.poll ? interval : false,
     enabled: opts.enabled ?? true,
     staleTime: opts.staleTime,
+    select: opts.select,
   });
 }
 
 // ---------------------------------------------------------------- queries
 
-export const useToday = () => useHeroQuery<Today>(['today'], '/hero/tasks/today', { poll: 30_000 });
-export const useDashboard = () => useHeroQuery<Dashboard>(['dashboard'], '/hero/me/dashboard', { poll: 60_000 });
+// Today, a stop and the header's cash include what the hero did offline and is still waiting to sync.
+export function useToday() {
+  const outbox = useOutbox();
+  const select = useCallback((d: Today) => overlayToday(d, outbox), [outbox]);
+  return useHeroQuery<Today>(['today'], '/hero/tasks/today', { poll: 30_000, select });
+}
+export function useDashboard() {
+  const outbox = useOutbox();
+  const qc = useQueryClient();
+  const select = useCallback((d: Dashboard) => overlayDashboard(d, outbox, qc.getQueryData<Today>(['hero', 'today'])), [outbox, qc]);
+  return useHeroQuery<Dashboard>(['dashboard'], '/hero/me/dashboard', { poll: 60_000, select });
+}
 export const useProfile = () => useHeroQuery<Profile>(['profile'], '/hero/me', { staleTime: 60_000 });
-export const useStop = (id: string | undefined) => useHeroQuery<StopDetail>(['stop', id], `/hero/tasks/orders/${id}`, { enabled: !!id, poll: 60_000 });
+export function useStop(id: string | undefined) {
+  const outbox = useOutbox();
+  const item = outbox.filter((i) => i.orderId === id).pop();
+  const select = useCallback((d: StopDetail) => overlayStop(d, item), [item]);
+  return useHeroQuery<StopDetail>(['stop', id], `/hero/tasks/orders/${id}`, { enabled: !!id, poll: 60_000, select });
+}
 export const usePickup = (id: string | undefined) => useHeroQuery<PickupDetail>(['pickup', id], `/hero/tasks/pickups/${id}`, { enabled: !!id });
 export const useRunsheet = (id: string | undefined) => useHeroQuery<RunsheetDetail>(['runsheet', id], `/hero/tasks/runsheets/${id}`, { enabled: !!id, poll: 60_000 });
 export const useWallet = () => useHeroQuery<Wallet>(['wallet'], '/hero/me/wallet', { poll: 60_000 });
@@ -138,16 +164,20 @@ export function useLedger(from: string, to: string) {
   });
 }
 
-/** Fetches the agenda now (after an action) and updates the cache — used to pick the next stop. */
+/**
+ * Fetches the agenda now (after an action) and updates the cache — used to pick the next stop.
+ * Offline it answers from the cache; either way with the actions still waiting to sync applied.
+ */
 export async function fetchToday(qc: ReturnType<typeof useQueryClient>): Promise<Today | undefined> {
+  let data: Today | undefined;
   try {
-    const data = await api<Today>('/hero/tasks/today');
+    data = await api<Today>('/hero/tasks/today');
     qc.setQueryData(['hero', 'today'], data);
     writeCache(['hero', 'today'], data);
-    return data;
   } catch {
-    return qc.getQueryData<Today>(['hero', 'today']);
+    data = qc.getQueryData<Today>(['hero', 'today']);
   }
+  return data && overlayToday(data, getOutbox());
 }
 
 // ---------------------------------------------------------------- mutations

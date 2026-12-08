@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { DomainEvents, type CallStatus, type FailureReason } from '@goturtle/shared';
 import type { Db, DbOrTx, Tx } from '../../db/client';
 import { callLogs, couriers, deliveryAttempts, orders, ticketMessages, tickets, users } from '../../db/schema';
@@ -145,7 +145,8 @@ export class AttemptsService implements OnModuleInit {
     return db
       .select()
       .from(callLogs)
-      .where(and(eq(callLogs.orderId, orderId), eq(callLogs.courierId, courierId), gte(callLogs.startedAt, new Date(now - CALL_WINDOW_MS))))
+      // Upper bound: an attempt replayed from the offline outbox only counts the calls made before it.
+      .where(and(eq(callLogs.orderId, orderId), eq(callLogs.courierId, courierId), gte(callLogs.startedAt, new Date(now - CALL_WINDOW_MS)), lte(callLogs.startedAt, new Date(now + 60_000))))
       .orderBy(asc(callLogs.startedAt));
   }
 
@@ -203,8 +204,10 @@ export class AttemptsService implements OnModuleInit {
     }
     const required = requiredCalls(reason, hasPin, s.unreachableMinCalls);
     if (required > 0) {
-      const calls = await this.recentCalls(ctx.tx, order.id, ctx.actor.courierId!);
-      const made = spacedCallCount(calls.map((c) => c.startedAt), s.unreachableMinSpacingMinutes);
+      // An attempt replayed from the offline outbox counts the calls made before it happened.
+      const at = (opts.occurredAt ?? new Date()).getTime();
+      const calls = await this.recentCalls(ctx.tx, order.id, ctx.actor.courierId!, at);
+      const made = spacedCallCount(calls.map((c) => c.startedAt), s.unreachableMinSpacingMinutes, at);
       if (made < required) {
         throw new DomainError('CALLS_REQUIRED', `Call the customer ${required} times (at least ${s.unreachableMinSpacingMinutes} min apart) before reporting this`, HttpStatus.UNPROCESSABLE_ENTITY, {
           made, required, spacingMinutes: s.unreachableMinSpacingMinutes, nextCountedAt: nextCountedCallAt(calls.map((c) => c.startedAt), s.unreachableMinSpacingMinutes),
@@ -223,7 +226,7 @@ export class AttemptsService implements OnModuleInit {
       .orderBy(desc(deliveryAttempts.createdAt))
       .limit(1);
     if (!attempt) return;
-    const at = opts.at ?? new Date();
+    const at = opts.at ?? opts.occurredAt ?? new Date();
     const s = await this.holds.config();
     const distance = opts.lat != null && opts.lng != null && order.lat != null && order.lng != null
       ? distanceMeters({ lat: opts.lat, lng: opts.lng }, { lat: order.lat, lng: order.lng })

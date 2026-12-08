@@ -6,6 +6,7 @@ import { timeOnly } from '@/lib/format';
 import { useI18n } from '@/i18n';
 import { Badge, StatusBadge } from '@/components/ui';
 import { Money } from './kit';
+import { SyncRowBadge } from './SyncStatus';
 import type { CarriedParcel, Pickup, TodayStop } from '../types';
 
 const DONE: OrderStatus[] = ['DELIVERED', 'RETURNED'];
@@ -56,6 +57,7 @@ export function StopRow({ stop, highlight }: { stop: TodayStop; highlight?: bool
         <p className="truncate text-sm text-ink-500">{stop.address}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <StatusBadge status={stop.status} />
+          <SyncRowBadge sync={stop.sync} />
           <Badge tone="neutral"><MapPin className="h-3 w-3" /> {pick(stop.zone, 'name')}</Badge>
           {stop.isOpen && stop.eta && (
             <Badge tone="info"><Clock className="h-3 w-3" /> <span className="ltr">{timeOnly(stop.eta)}</span></Badge>

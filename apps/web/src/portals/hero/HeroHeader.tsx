@@ -10,6 +10,7 @@ import { dateTime, money, num, timeOnly } from '@/lib/format';
 import { errorMessage, useI18n } from '@/i18n';
 import { Avatar, Button } from '@/components/ui';
 import { Money, Sheet } from './components/kit';
+import { SyncPill, SyncSheet } from './components/SyncStatus';
 import { useDashboard, useEarningsTotals, useHeroMutation, useInvalidateHero } from './lib/queries';
 import { periodRange } from './lib/util';
 import { requestLocation, useGeo, useLocationTracker } from './lib/geo';
@@ -55,7 +56,10 @@ export function HeroHeader() {
         </Link>
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-bold leading-tight">{me.name}</p>
-          <p className="text-xs text-turtle-100/80"><span className="ltr">{d?.hero.code ?? me.courier?.code}</span></p>
+          <div className="mt-0.5 flex min-w-0 items-center gap-2">
+            <p className="shrink-0 text-xs text-turtle-100/80"><span className="ltr">{d?.hero.code ?? me.courier?.code}</span></p>
+            <SyncPill variant="inline" />
+          </div>
         </div>
         <button
           type="button"
@@ -69,6 +73,8 @@ export function HeroHeader() {
           <ChevronDown className="h-4 w-4 opacity-80" />
         </button>
       </div>
+
+      <SyncPill variant="bar" />
 
       <div className="grid grid-cols-2 gap-2">
         <Link
@@ -102,6 +108,7 @@ export function HeroHeader() {
       {working && (geo.permission === 'denied' || geo.permission === 'prompt' || geo.permission === 'unsupported') && <LocationPrompt denied={geo.permission === 'denied'} unsupported={geo.permission === 'unsupported'} />}
 
       <AvailabilitySheet open={open} onClose={() => setOpen(false)} current={availability} dash={d} />
+      <SyncSheet />
     </div>
   );
 }

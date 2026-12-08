@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Check, CircleAlert, Clock, Coins, HandCoins, KeyRound, MapPin, Navigation, PackageCheck, PackageX, Route, Undo2 } from 'lucide-react';
+import { ArrowUpRight, Check, CircleAlert, CloudUpload, Clock, Coins, HandCoins, KeyRound, MapPin, Navigation, PackageCheck, PackageX, Route, Undo2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { num, timeOnly } from '@/lib/format';
 import { useI18n } from '@/i18n';
@@ -19,6 +19,8 @@ export interface StopOutcome {
   kind: 'delivered' | 'failed' | 'returned';
   title: string;
   subtitle: string;
+  /** The action was saved on the phone (offline) and syncs later. */
+  savedOffline?: boolean;
   /** Agenda right after the action (fresh from the API, or the cached one offline). */
   today: Today | undefined;
   /** Next open stop in route order (lib/agenda nextStop), null when the route is done. */
@@ -55,6 +57,7 @@ export function NextStopOverlay({ outcome, onGo, onClose }: { outcome: StopOutco
 }
 
 function ResultBanner({ outcome }: { outcome: StopOutcome }) {
+  const { t } = useI18n();
   const failed = outcome.kind === 'failed';
   const Icon = failed ? CircleAlert : outcome.kind === 'returned' ? Undo2 : Check;
   return (
@@ -72,6 +75,11 @@ function ResultBanner({ outcome }: { outcome: StopOutcome }) {
       <div className="min-w-0 flex-1">
         <p id="gt-outcome-title" className="font-display text-2xl font-extrabold leading-tight">{outcome.title}</p>
         {outcome.subtitle && <p className="mt-0.5 text-sm text-white/90">{outcome.subtitle}</p>}
+        {outcome.savedOffline && (
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-bold">
+            <CloudUpload className="h-4 w-4 shrink-0" /> {t('hero.done.savedOffline')}
+          </p>
+        )}
       </div>
     </div>
   );
