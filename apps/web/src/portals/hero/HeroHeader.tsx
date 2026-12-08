@@ -16,6 +16,7 @@ import { requestLocation, useGeo, useLocationTracker } from './lib/geo';
 import type { Availability, Dashboard } from './types';
 import { prefetchHeroScreens } from './lib/prefetch';
 import './lib/pwa';
+import { SosButton } from './safety/SosButton'; // hero safety
 
 type Settable = 'ONLINE' | 'ON_BREAK' | 'OFFLINE';
 
@@ -57,6 +58,7 @@ export function HeroHeader() {
           <p className="truncate text-base font-bold leading-tight">{me.name}</p>
           <p className="text-xs text-turtle-100/80"><span className="ltr">{d?.hero.code ?? me.courier?.code}</span></p>
         </div>
+        <SosButton />
         <button
           type="button"
           onClick={() => setOpen(true)}
