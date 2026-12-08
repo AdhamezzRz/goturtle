@@ -158,7 +158,6 @@ export class ActivateHeroDto {
   @ApiProperty({ enum: Object.values(EmploymentType) }) @IsIn(Object.values(EmploymentType)) employmentType!: EmploymentType;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(32) homeHubId?: string;
   @ApiPropertyOptional({ description: 'Required (> 0) for SHIFT heroes' }) @IsOptional() @IsInt() @Min(0) @Max(100_000) hourlyRateCents?: number;
-  @ApiPropertyOptional({ description: 'Activate even though the training quiz was not passed (the reason is audited)' }) @IsOptional() @IsString() @MinLength(5) @MaxLength(500) trainingWaiverReason?: string;
 }
 
 // ------------------------------------------------------------------ training

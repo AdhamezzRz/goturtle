@@ -16,6 +16,7 @@ import { OrderLinksModule } from './modules/order-links/order-links.module';
 import { PartnersModule } from './modules/partners/partners.module';
 import { ForecastingModule } from './modules/forecasting/forecasting.module';
 import { PushModule } from './modules/push/push.module';
+import { GrowthModule } from './modules/growth/growth.module'; // v1.2 growth
 import { NetworkModule } from './modules/network/network.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { CustomersModule } from './modules/customers/customers.module';
@@ -82,6 +83,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
     PartnersModule,
     ForecastingModule,
     PushModule,
+    GrowthModule, // v1.2 growth
   ],
   providers: [
     BootstrapService,
