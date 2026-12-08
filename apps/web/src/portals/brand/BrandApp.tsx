@@ -1,11 +1,12 @@
 import { lazy, Suspense } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
-import { BarChart3, Boxes, Code2, FileWarning, Headphones, LayoutDashboard, Link2, PackagePlus, PackageSearch, Settings, Upload, Users, Wallet } from 'lucide-react';
+import { BarChart3, Boxes, Code2, ArrowDownToLine, Package, PackageCheck, Warehouse, FileWarning, Headphones, LayoutDashboard, Link2, PackagePlus, PackageSearch, Settings, Upload, Users, Wallet } from 'lucide-react';
 import { AppShell, type NavGroup } from '@/components/layout/AppShell';
 import { Button, PageLoader } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useI18n } from '@/i18n';
 import './i18n';
+import '@/features/expansion/i18n'; // v1.2 expansion
 
 const p = {
   Dashboard: lazy(() => import('./pages/DashboardPage')),
@@ -27,6 +28,11 @@ const p = {
   Profile: lazy(() => import('./pages/ProfilePage')),
   Claims: lazy(() => import('./pages/ClaimsPage')),
   OrderLinks: lazy(() => import('./pages/OrderLinksPage')),
+  // v1.2 expansion — fulfilment
+  Products: lazy(() => import('@/features/expansion/brand/ProductsPage')),
+  Stock: lazy(() => import('@/features/expansion/brand/StockPage')),
+  Inbound: lazy(() => import('@/features/expansion/brand/InboundPage')),
+  Fulfilment: lazy(() => import('@/features/expansion/brand/FulfilmentPage')),
 };
 
 export default function BrandApp() {
@@ -41,6 +47,16 @@ export default function BrandApp() {
         { to: '/brand/orders/bulk', label: t('brand.nav.bulk'), icon: <Upload />, permission: 'orders.create' },
         { to: '/brand/pickups', label: t('brand.nav.pickups'), icon: <Boxes />, permission: 'pickups.read' },
         { to: '/brand/order-links', label: t('brand.nav.orderLinks'), icon: <Link2 />, permission: 'orders.create' },
+      ],
+    },
+    // v1.2 expansion — fulfilment
+    {
+      label: t('exp.nav.group'),
+      items: [
+        { to: '/brand/fulfilment', label: t('exp.nav.fulfilment'), icon: <PackageCheck />, permission: 'orders.read' },
+        { to: '/brand/products', label: t('exp.nav.products'), icon: <Package />, permission: 'orders.read' },
+        { to: '/brand/stock', label: t('exp.nav.stock'), icon: <Warehouse />, permission: 'orders.read' },
+        { to: '/brand/inbound', label: t('exp.nav.inbound'), icon: <ArrowDownToLine />, permission: 'orders.read' },
       ],
     },
     {
@@ -102,6 +118,10 @@ export default function BrandApp() {
           <Route path="profile" element={<p.Profile />} />
           <Route path="claims" element={<p.Claims />} />
           <Route path="order-links" element={<p.OrderLinks />} />
+          <Route path="products" element={<p.Products />} />
+          <Route path="stock" element={<p.Stock />} />
+          <Route path="inbound" element={<p.Inbound />} />
+          <Route path="fulfilment" element={<p.Fulfilment />} />
           <Route path="*" element={<Navigate to="/brand" replace />} />
         </Routes>
       </Suspense>
