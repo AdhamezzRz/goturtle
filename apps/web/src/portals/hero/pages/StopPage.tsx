@@ -24,6 +24,7 @@ import { addDays, directionsLink, minutesLabel, telLink, whatsappLink } from '..
 import type { DeliverBody, FailBody, StopDetail } from '../types';
 import { FailIntegrityPanel, HeroCallAction } from '@/features/integrity/hero/HeroCalls';
 import { useDoorPayment } from '@/features/money/hero/DoorPayment';
+import { HeroPreferencesBanner } from '@/features/customer/hero/HeroPreferencesBanner'; // v1.2 customer
 
 const StopMiniMap = lazy(() => import('../components/StopMiniMap'));
 
@@ -180,6 +181,8 @@ export default function StopPage() {
           </div>
         )}
       </Panel>
+
+      <HeroPreferencesBanner orderId={s.id} /> {/* v1.2 customer */}
 
       {s.notes && (
         <div className="mt-3 flex gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200 dark:bg-amber-950 dark:ring-amber-900">

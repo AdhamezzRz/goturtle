@@ -4,6 +4,7 @@ import {
   Banknote, BarChart3, Bike, Boxes, Building2, CalendarClock, Cog, FileClock, Headphones, LayoutDashboard, Map, Network,
   PackageSearch, Plug, Radar, ReceiptText, ScanLine, Server, Tags, Truck, Users, UserSquare2, Wallet,
   ShieldCheck, FileWarning, Handshake, TrendingUp, HandCoins, QrCode,
+  Undo2, MessageSquareText, Bot, // v1.2 customer
 } from 'lucide-react';
 import { AppShell, type NavGroup } from '@/components/layout/AppShell';
 import { PageLoader } from '@/components/ui';
@@ -52,6 +53,9 @@ const p = {
   Collections: lazy(() => import('./pages/finance/CollectionsPage')),
   Partners: lazy(() => import('./pages/partners/PartnersPage')),
   Forecast: lazy(() => import('./pages/forecast/ForecastPage')),
+  Returns: lazy(() => import('@/features/customer/ops/OpsReturnsPage')), // v1.2 customer
+  Messaging: lazy(() => import('@/features/customer/ops/MessageDeliveryPage')), // v1.2 customer
+  Bot: lazy(() => import('@/features/customer/ops/BotSimulatorPage')), // v1.2 customer
 };
 
 export default function OpsApp() {
@@ -75,6 +79,9 @@ export default function OpsApp() {
         { to: '/ops/tickets', label: t('ops.nav.tickets'), icon: <Headphones />, permission: 'tickets.read' },
         { to: '/ops/integrity', label: t('ops.nav.integrity'), icon: <ShieldCheck />, permission: 'orders.read' },
         { to: '/ops/claims', label: t('ops.nav.claims'), icon: <FileWarning />, permission: 'orders.read' },
+        { to: '/ops/returns', label: t('ops.nav.returns'), icon: <Undo2 />, permission: 'orders.read' }, // v1.2 customer
+        { to: '/ops/messaging', label: t('ops.nav.messaging'), icon: <MessageSquareText />, permission: 'audit.read' }, // v1.2 customer
+        { to: '/ops/bot', label: t('ops.nav.bot'), icon: <Bot />, permission: 'orders.read' }, // v1.2 customer
         { to: '/ops/partners', label: t('ops.nav.partners'), icon: <Handshake />, permission: 'dispatch.manage' },
       ],
     },
@@ -162,6 +169,10 @@ export default function OpsApp() {
           <Route path="finance/collections" element={<p.Collections />} />
           <Route path="partners" element={<p.Partners />} />
           <Route path="forecast" element={<p.Forecast />} />
+          {/* v1.2 customer */}
+          <Route path="returns" element={<p.Returns />} />
+          <Route path="messaging" element={<p.Messaging />} />
+          <Route path="bot" element={<p.Bot />} />
           <Route path="*" element={<Navigate to="/ops" replace />} />
         </Routes>
       </Suspense>

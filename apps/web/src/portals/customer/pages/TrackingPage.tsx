@@ -19,6 +19,7 @@ import type { TrackingData } from '../types';
 import { TrackingIntegrityCards } from '@/features/integrity/customer/TrackingIntegrityCards';
 import '../i18n';
 import { PartnerTrackingBlock } from '@/features/intake/partners/PartnerTrackingBlock';
+import { TrackingCustomerCards } from '@/features/customer/tracking/TrackingCustomerCards'; // v1.2 customer
 
 const LiveHeroMap = lazy(() => import('../LiveHeroMap'));
 const PinMap = lazy(() => import('@/portals/brand/components/PinMap'));
@@ -105,6 +106,7 @@ export default function TrackingPage() {
           <div className="space-y-4">
           <StatusHero d={d} />
           <TrackingIntegrityCards tn={tn} />
+          <TrackingCustomerCards tn={tn} status={d.status} verified={d.verified} /> {/* v1.2 customer */}
 
           {d.status === 'OUT_FOR_DELIVERY' && (
             d.heroLocation ? (

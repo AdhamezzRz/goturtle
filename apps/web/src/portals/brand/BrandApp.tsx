@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { BarChart3, Boxes, Code2, FileWarning, Headphones, LayoutDashboard, Link2, PackagePlus, PackageSearch, Settings, Upload, Users, Wallet } from 'lucide-react';
+import { Lightbulb, Undo2 } from 'lucide-react'; // v1.2 customer
 import { AppShell, type NavGroup } from '@/components/layout/AppShell';
 import { Button, PageLoader } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -27,6 +28,8 @@ const p = {
   Profile: lazy(() => import('./pages/ProfilePage')),
   Claims: lazy(() => import('./pages/ClaimsPage')),
   OrderLinks: lazy(() => import('./pages/OrderLinksPage')),
+  Returns: lazy(() => import('@/features/customer/brand/BrandReturnsPage')), // v1.2 customer
+  Insights: lazy(() => import('@/features/customer/brand/BrandInsightsPage')), // v1.2 customer
 };
 
 export default function BrandApp() {
@@ -48,8 +51,10 @@ export default function BrandApp() {
       items: [
         { to: '/brand/wallet', label: t('brand.nav.wallet'), icon: <Wallet />, permission: 'finance.read' },
         { to: '/brand/analytics', label: t('brand.nav.analytics'), icon: <BarChart3 />, permission: 'analytics.read' },
+        { to: '/brand/insights', label: t('brand.nav.insights'), icon: <Lightbulb />, permission: 'analytics.read' }, // v1.2 customer
         { to: '/brand/support', label: t('brand.nav.support'), icon: <Headphones />, permission: 'tickets.read' },
         { to: '/brand/claims', label: t('brand.nav.claims'), icon: <FileWarning />, permission: 'tickets.read' },
+        { to: '/brand/returns', label: t('brand.nav.returns'), icon: <Undo2 />, permission: 'orders.read' }, // v1.2 customer
       ],
     },
     {
@@ -102,6 +107,8 @@ export default function BrandApp() {
           <Route path="profile" element={<p.Profile />} />
           <Route path="claims" element={<p.Claims />} />
           <Route path="order-links" element={<p.OrderLinks />} />
+          <Route path="returns" element={<p.Returns />} /> {/* v1.2 customer */}
+          <Route path="insights" element={<p.Insights />} /> {/* v1.2 customer */}
           <Route path="*" element={<Navigate to="/brand" replace />} />
         </Routes>
       </Suspense>

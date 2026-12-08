@@ -22,6 +22,7 @@ import type { OrderDetail } from '../components/types';
 import { BrandOrderIntegrity } from '@/features/integrity/brand/BrandIntegrity';
 import './i18n';
 import { BrandOrderMoneyPanel } from '@/features/money/orders/OrderMoneyPanels';
+import { OrderPreferencesPanel } from '@/features/customer/ops/OrderPreferencesPanel'; // v1.2 customer
 
 const PinMap = lazy(() => import('../components/PinMap'));
 
@@ -111,6 +112,7 @@ export default function OrderDetailPage() {
       </div>
 
       <BrandOrderIntegrity orderId={o.id} />
+      <OrderPreferencesPanel orderId={o.id} /> {/* v1.2 customer */}
 
       {/* Status hero */}
       <Card className="overflow-hidden" padded={false}>
