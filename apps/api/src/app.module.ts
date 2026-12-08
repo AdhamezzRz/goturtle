@@ -40,6 +40,7 @@ import { TicketsModule } from './modules/tickets/tickets.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { SecurityModule } from './modules/security/security.module'; // v1.2 security
 
 @Module({
   imports: [
@@ -82,6 +83,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
     PartnersModule,
     ForecastingModule,
     PushModule,
+    SecurityModule, // v1.2 security
   ],
   providers: [
     BootstrapService,
