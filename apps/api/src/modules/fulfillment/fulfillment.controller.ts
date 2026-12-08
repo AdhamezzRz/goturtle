@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { Access, CurrentPrincipal, RequestMeta, type RequestMetaInfo } from '../../common/decorators';
 import { isStaff, type Principal } from '../../common/principal';
 import { cairoToday } from '../../db/helpers';
@@ -20,7 +21,9 @@ const FLOOR = { actors: ['staff'], permissions: ['hubs.scan'] } as const;
 const SETUP = { actors: ['staff'], permissions: ['network.manage'] } as const;
 const rule = <T extends { actors: readonly string[]; permissions: readonly string[] }>(r: T) => ({ actors: [...r.actors], permissions: [...r.permissions] }) as Parameters<typeof Access>[0];
 
-class OverviewQuery extends BrandQuery {}
+class OverviewQuery extends BrandQuery {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(32) warehouseId?: string;
+}
 
 @ApiTags('Fulfilment — warehouses')
 @ApiBearerAuth()
@@ -31,9 +34,9 @@ export class WarehousesController {
   @Access(rule(READ))
   @Get('overview')
   @ApiOperation({ summary: 'Headline numbers: products, low stock, units by state, fulfilment orders and inbound shipments by status' })
-  async overview(@Query() q: OverviewQuery, @Query() w: WarehouseQuery, @CurrentPrincipal() p: Principal) {
-    const base = await this.orders.overview(p, q.brandId, w.warehouseId);
-    return isStaff(p) ? { ...base, floor: await this.inbound.opsCounters(w.warehouseId) } : base;
+  async overview(@Query() q: OverviewQuery, @CurrentPrincipal() p: Principal) {
+    const base = await this.orders.overview(p, q.brandId, q.warehouseId);
+    return isStaff(p) ? { ...base, floor: await this.inbound.opsCounters(q.warehouseId) } : base;
   }
 
   @Access(rule(READ))
