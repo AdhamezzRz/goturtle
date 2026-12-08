@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api';
 import { AuthProvider } from '@/lib/auth';
 import { I18nProvider } from '@/i18n';
 import App from './App';
+import '@/features/expansion/pwa/install'; // v1.2 expansion: portal manifest + early install prompt capture
 import './styles/index.css';
 
 const queryClient = new QueryClient({

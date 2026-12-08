@@ -1,0 +1,27 @@
+{
+  "id": "/brand",
+  "name": "GoTurtle للتجار",
+  "short_name": "GoTurtle",
+  "description": "اشحن، تابع طلباتك ومخزونك، واستلم فلوسك من GoTurtle.",
+  "start_url": "/brand?source=pwa",
+  "scope": "/brand",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0F1A14",
+  "theme_color": "#00804C",
+  "lang": "ar",
+  "dir": "rtl",
+  "categories": ["business", "productivity", "shopping"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "طلب جديد", "short_name": "طلب جديد", "description": "New order", "url": "/brand/orders/new?source=shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "الطلبات", "short_name": "الطلبات", "description": "Orders", "url": "/brand/orders?source=shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "تجهيز الطلبات", "short_name": "التجهيز", "description": "Fulfilment", "url": "/brand/fulfilment?source=shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "المخزون", "short_name": "المخزون", "description": "Stock", "url": "/brand/stock?source=shortcut", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

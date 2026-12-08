@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { useI18n } from '@/i18n';
 import './i18n';
 import '@/features/expansion/i18n'; // v1.2 expansion
+import { BrandPwa, InstallCard } from '@/features/expansion/pwa/BrandPwa';
 
 const p = {
   Dashboard: lazy(() => import('./pages/DashboardPage')),
@@ -99,7 +100,7 @@ export default function BrandApp() {
       )}
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          <Route index element={<p.Dashboard />} />
+          <Route index element={<><InstallCard /><p.Dashboard /></>} />
           <Route path="orders" element={<p.Orders />} />
           <Route path="orders/new" element={<p.NewOrder />} />
           <Route path="orders/bulk" element={<p.Bulk />} />
@@ -125,6 +126,7 @@ export default function BrandApp() {
           <Route path="*" element={<Navigate to="/brand" replace />} />
         </Routes>
       </Suspense>
+      <BrandPwa />
     </AppShell>
   );
 }

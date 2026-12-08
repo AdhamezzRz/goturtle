@@ -12,6 +12,7 @@ registerDictionary({
   'exp.nav.transfers': { en: 'Transfers', ar: 'النقل بين المخازن' },
   'exp.nav.home': { en: 'Home', ar: 'الرئيسية' },
   'exp.nav.orders': { en: 'Orders', ar: 'الطلبات' },
+  'exp.nav.mobile': { en: 'Quick navigation', ar: 'تنقل سريع' },
   'exp.nav.new': { en: 'New', ar: 'جديد' },
   'exp.settings.tab': { en: 'Expansion', ar: 'التوسع' },
 
