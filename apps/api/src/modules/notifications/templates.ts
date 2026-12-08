@@ -31,6 +31,8 @@ export const TEMPLATE_NAMES = [
   // Web Push (title + short body shown on the lock screen)
   'push_runsheet_dispatched', 'push_pickup_assigned', 'push_stop_added', 'push_attempt_failed', 'push_order_returned',
   'push_settlement_paid', 'push_attempt_disputed', 'push_ticket_sla', 'push_test',
+  // hero safety (staff alerts by in-app / push / SMS, hero updates)
+  'incident_sos', 'incident_sos_sms', 'incident_reported', 'incident_cancelled', 'incident_acknowledged', 'incident_resolved',
 ] as const;
 export type TemplateName = (typeof TEMPLATE_NAMES)[number];
 
@@ -370,6 +372,37 @@ export const TEMPLATES: Record<TemplateName, TemplateDef> = {
     ar: { title: 'الإشعارات شغالة ✅', body: 'هتوصلك تنبيهات {{company}} على الجهاز ده.' },
     en: { title: 'Notifications are on ✅', body: 'You will get {{company}} alerts on this device.' },
     params: ['company'],
+  },
+  // ------------------------------------------------------------- hero safety
+  incident_sos: {
+    ar: { title: '🚨 SOS — {{hero}} {{heroCode}}', body: '{{hero}} طلب مساعدة عاجلة {{time}}. موبايل {{phone}}. افتح البلاغ {{code}} وكلّمه فوراً.' },
+    en: { title: '🚨 SOS — {{hero}} {{heroCode}}', body: '{{hero}} asked for urgent help at {{time}}. Phone {{phone}}. Open {{code}} and call now.' },
+    params: ['hero', 'heroCode', 'time', 'phone', 'code'],
+  },
+  incident_sos_sms: {
+    ar: { title: 'SOS {{heroCode}}', body: '🚨 SOS {{hero}} {{heroCode}} {{phone}} {{map}} {{link}}' },
+    en: { title: 'SOS {{heroCode}}', body: '🚨 SOS {{hero}} {{heroCode}} {{phone}} {{map}} {{link}}' },
+    params: ['hero', 'heroCode', 'phone', 'map', 'link'],
+  },
+  incident_reported: {
+    ar: { title: '{{typeAr}} — {{hero}} {{heroCode}}', body: 'بلاغ {{code}} ({{priorityAr}}){{orderRef}}: {{note}}' },
+    en: { title: '{{typeEn}} — {{hero}} {{heroCode}}', body: 'Report {{code}} ({{priorityEn}}){{orderRef}}: {{note}}' },
+    params: ['hero', 'heroCode', 'code', 'note'],
+  },
+  incident_cancelled: {
+    ar: { title: '✅ {{hero}} بخير', body: '{{hero}} {{heroCode}} لغى البلاغ {{code}} وقال إنه بخير.' },
+    en: { title: '✅ {{hero}} is safe', body: '{{hero}} {{heroCode}} cancelled {{code}} and says they are safe.' },
+    params: ['hero', 'heroCode', 'code'],
+  },
+  incident_acknowledged: {
+    ar: { title: 'العمليات شافت بلاغك', body: '{{staff}} من العمليات بيتابع بلاغك {{code}} دلوقتي.' },
+    en: { title: 'Ops has seen your report', body: '{{staff}} from Ops is on your report {{code}} now.' },
+    params: ['staff', 'code'],
+  },
+  incident_resolved: {
+    ar: { title: 'تم حل بلاغك', body: 'البلاغ {{code}} اتقفل: {{note}}' },
+    en: { title: 'Your report is resolved', body: 'Report {{code}} is closed: {{note}}' },
+    params: ['code', 'note'],
   },
 };
 

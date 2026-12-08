@@ -43,10 +43,11 @@ describe('Database migrations (e2e)', () => {
     const last = all.length - 1;
     // Simulate the production history: everything up to 0002, then the customer and
     // market migrations only (security, growth, money and expansion merged later).
+    const recorded = (i: number) => i <= 2 || i === 5 || i === 8 || i === last;
     const db = await conn(scratchName);
     await db.query('create table __drizzle_migrations (id serial primary key, hash text not null, created_at bigint)');
     for (const [i, m] of all.entries()) {
-      if (!(i <= 2 || i === 5 || i === last)) continue;
+      if (!recorded(i)) continue;
       for (const stmt of m.sql) if (stmt.trim()) await db.query(stmt);
       await db.query('insert into __drizzle_migrations (hash, created_at) values (?, ?)', [m.hash, m.folderMillis]);
     }
@@ -57,7 +58,10 @@ describe('Database migrations (e2e)', () => {
     expect(await tableExists('login_locks')).toBe(false);
 
     const applied = await runMigrations(scratchUrl);
-    expect(applied).toEqual([3, 4, 6, 7].map((i) => String(all[i].folderMillis)));
+    // Everything not recorded runs, in journal order (3, 4, 6, 7 and any migration merged between market and the newest).
+    const missing = all.map((_, i) => i).filter((i) => !recorded(i));
+    expect(missing.slice(0, 4)).toEqual([3, 4, 6, 7]);
+    expect(applied).toEqual(missing.map((i) => String(all[i].folderMillis)));
     expect(await tableExists('login_locks')).toBe(true);
     expect(await tableExists('auth_sessions')).toBe(true);
     const [rows] = await db.query<RowDataPacket[]>('select count(*) as n from __drizzle_migrations');
