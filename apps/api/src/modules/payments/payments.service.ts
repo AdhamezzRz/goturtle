@@ -55,6 +55,12 @@ export interface PaymobTransaction {
   [k: string]: unknown;
 }
 
+/** v1.2 money: `before` may answer the callback itself (the transaction is then not applied). */
+export interface PaymobCallbackHook {
+  before?: (obj: PaymobTransaction) => Promise<ApplyResult | null>;
+  after?: (obj: PaymobTransaction, result: ApplyResult) => Promise<void>;
+}
+
 /**
  * Online payment for COD orders (customer pays before the hero arrives).
  * Provider is chosen by PAYMENT_PROVIDER (none | paymob).
@@ -191,9 +197,10 @@ export class PaymentsService {
       throw new DomainError('INVALID_SIGNATURE', 'Invalid Paymob HMAC', HttpStatus.UNAUTHORIZED);
     }
     if (body?.type && body.type !== 'TRANSACTION') return { ok: true, action: 'ignored' as const };
+    for (const h of this.callbackHooks) { const r = await h.before?.(obj); if (r) return r; } // v1.2 money
     const merchantRef = typeof obj.order === 'object' && obj.order ? obj.order.merchant_order_id ?? null : null;
     const extraOrderId = typeof obj.payment_key_claims?.extra?.orderId === 'string' ? (obj.payment_key_claims.extra.orderId as string) : null;
-    return this.applyTransaction({
+    const result = await this.applyTransaction({
       transactionId: String(obj.id ?? ''),
       success: obj.success === true && obj.pending === false && !obj.is_voided && !obj.is_refunded && !obj.error_occured,
       pending: obj.pending === true,
@@ -202,6 +209,14 @@ export class PaymentsService {
       merchantRef,
       extraOrderId,
     });
+    for (const h of this.callbackHooks) await h.after?.(obj, result); // v1.2 money
+    return result;
+  }
+
+  // v1.2 money: gateway log, test/live guard and reconciliation observe verified callbacks
+  private readonly callbackHooks: PaymobCallbackHook[] = [];
+  registerCallbackHook(hook: PaymobCallbackHook) {
+    this.callbackHooks.push(hook);
   }
 
   /** Browser redirect (GET with flattened fields). Returns where to send the customer. */
