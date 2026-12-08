@@ -6,6 +6,7 @@ import { Lock, Phone, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { portalHome, useAuth } from '@/lib/auth';
 import { errorMessage, registerDictionary, useI18n } from '@/i18n';
+import { LoginGrowthLinks } from '@/features/growth/public/PublicLinks'; // v1.2 growth
 
 registerDictionary({
   'login.pitch': { en: 'Ops · Brands · Heroes · Customers — one platform for every parcel in Cairo.', ar: 'العمليات · التجار · المناديب · العملاء — منصة واحدة لكل شحنة في القاهرة.' },
@@ -97,6 +98,7 @@ export default function LoginPage() {
             <p className="mt-6 text-center text-sm text-ink-500">
               <Link to="/track" className="font-semibold text-turtle-700 hover:underline">{t('portal.customer')} {dir === 'rtl' ? '←' : '→'}</Link>
             </p>
+            <LoginGrowthLinks /> {/* v1.2 growth */}
             {showDemo && (
               <Card className="mt-8 bg-cream dark:bg-ink-900">
                 <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-turtle-800 dark:text-turtle-300"><Sparkles className="h-4 w-4" />{t('auth.demo')}</p>

@@ -12,6 +12,7 @@ const BrandApp = lazy(() => import('@/portals/brand/BrandApp'));
 const HeroApp = lazy(() => import('@/portals/hero/HeroApp'));
 const CustomerApp = lazy(() => import('@/portals/customer/CustomerApp'));
 const OrderLinkPage = lazy(() => import('@/portals/public/OrderLinkPage'));
+const GrowthPublic = lazy(() => import('@/features/growth/public/GrowthPublic')); // v1.2 growth
 
 /**
  * One SPA, four portals (code-split):
@@ -33,6 +34,10 @@ export default function App() {
         <Route path="/track/*" element={<CustomerApp />} />
         <Route path="/t/*" element={<CustomerApp />} />
         <Route path="/o/:code" element={<OrderLinkPage />} />
+        {/* v1.2 growth */}
+        <Route path="/signup/*" element={<GrowthPublic />} />
+        <Route path="/join/*" element={<GrowthPublic />} />
+        <Route path="/pricing" element={<GrowthPublic />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
