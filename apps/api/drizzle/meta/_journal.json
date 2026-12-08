@@ -29,6 +29,13 @@
       "when": 1795000005000,
       "tag": "0005_v1_2_customer",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1795000008000,
+      "tag": "0008_v1_2_market",
+      "breakpoints": true
     }
   ]
 }
