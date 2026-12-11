@@ -40,6 +40,7 @@ const p = {
   Stock: lazy(() => import('@/features/expansion/brand/StockPage')),
   Inbound: lazy(() => import('@/features/expansion/brand/InboundPage')),
   Fulfilment: lazy(() => import('@/features/expansion/brand/FulfilmentPage')),
+  CustomIntegrations: lazy(() => import('./pages/integrations/custom/CustomIntegrationsPage')), // universal connector
 };
 
 export default function BrandApp() {
@@ -136,6 +137,8 @@ export default function BrandApp() {
           <Route path="stock" element={<p.Stock />} />
           <Route path="inbound" element={<p.Inbound />} />
           <Route path="fulfilment" element={<p.Fulfilment />} />
+          <Route path="integrations/custom" element={<p.CustomIntegrations />} /> {/* universal connector */}
+          <Route path="integrations/custom/:id" element={<p.CustomIntegrations />} />
           <Route path="*" element={<Navigate to="/brand" replace />} />
         </Routes>
       </Suspense>

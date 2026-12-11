@@ -19,6 +19,7 @@ registerDictionary({
   'brand.nav.team': { en: 'Team', ar: 'الفريق' },
   'brand.nav.integrations': { en: 'Integrations', ar: 'ربط المتاجر' },
   'brand.nav.developers': { en: 'API & webhooks', ar: 'API والويب هوك' },
+  'brand.nav.customIntegration': { en: 'Connect any website', ar: 'اربط أي موقع' },
   'brand.nav.settings': { en: 'Settings', ar: 'الإعدادات' },
   'brand.pending.title': { en: 'Your account is under review', ar: 'حسابك قيد المراجعة' },
   'brand.pending.body': {

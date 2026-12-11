@@ -28,7 +28,11 @@ export default function DevelopersPage() {
   const tab = (f.tab === 'marketplaces' ? 'stores' : ['keys', 'webhooks', 'stores', 'docs'].includes(f.tab) ? f.tab : 'keys') as Tab;
   return (
     <div>
-      <PageHeader title={t('brand.nav.developers')} subtitle={t('brand.dev.subtitle')} />
+      <PageHeader
+        title={t('brand.nav.developers')}
+        subtitle={t('brand.dev.subtitle')}
+        actions={<Link to="/brand/integrations/custom"><Button variant="outline" size="sm" icon={<Plug className="h-4 w-4" />}>{t('brand.nav.customIntegration')}</Button></Link>}
+      />
       <Tabs
         value={tab}
         onChange={(v) => setF({ tab: v })}

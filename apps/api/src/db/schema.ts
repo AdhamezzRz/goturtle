@@ -20,7 +20,7 @@ import {
   CollectionMethod, CollectionStatus, ConfirmationStatus, InboundIntent, WeightDisputeStatus,
 } from '@goturtle/shared';
 import {
-  bigint, boolean, date, double, index, int, mysqlEnum, mysqlTable, primaryKey, text, uniqueIndex, varchar,
+  bigint, boolean, date, double, foreignKey, index, int, mysqlEnum, mysqlTable, primaryKey, text, uniqueIndex, varchar,
   type AnyMySqlColumn,
 } from 'drizzle-orm/mysql-core';
 import { cents, createdAt, id, jsonOf, ref, ts, updatedAt } from './columns';
@@ -929,6 +929,27 @@ export const integrationEvents = mysqlTable(
     index('integ_events_external_idx').on(t.connectionId, t.externalId),
     index('integ_events_created_idx').on(t.createdAt),
   ],
+);
+
+/**
+ * Universal ("custom") connector: the field mapping of a CUSTOM connection and
+ * the last payload it received (so the brand can build the mapping from a real request).
+ */
+export const integrationCustomConfigs = mysqlTable(
+  'integration_custom_configs',
+  {
+    connectionId: ref().primaryKey(),
+    mapping: jsonOf<Record<string, unknown> | null>(), // validated CustomMapping (modules/integrations/custom)
+    auth: jsonOf<{ allowUrlToken?: boolean; signatureHeader?: string | null } | null>(),
+    lastSample: jsonOf<unknown>(), // last received request body (≤ 64 KB)
+    lastSampleAt: ts(),
+    lastSampleInfo: jsonOf<{ contentType: string | null; bytes: number; truncated: boolean; action: string | null; reason: string | null } | null>(),
+    receivedCount: int().notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  // Named explicitly: the generated name would exceed MySQL's 64-character limit.
+  (t) => [foreignKey({ name: 'integ_custom_cfg_connection_fk', columns: [t.connectionId], foreignColumns: [integrationConnections.id] }).onDelete('cascade')],
 );
 
 export const notifications = mysqlTable(

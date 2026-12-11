@@ -39,7 +39,7 @@ export interface StoreRequest {
   allow?: number[];
 }
 
-const LABELS: Record<string, string> = { SHOPIFY: 'Shopify', WOOCOMMERCE: 'WooCommerce', SALLA: 'Salla', ZID: 'Zid', YOUCAN: 'YouCan', EASYORDERS: 'EasyOrders' };
+const LABELS: Record<string, string> = { SHOPIFY: 'Shopify', WOOCOMMERCE: 'WooCommerce', SALLA: 'Salla', ZID: 'Zid', YOUCAN: 'YouCan', EASYORDERS: 'EasyOrders', CUSTOM: 'Custom integration' };
 export const storeLabel = (provider: string) => LABELS[provider] ?? provider;
 
 /** Refresh the cached Shopify token this long before it expires. */

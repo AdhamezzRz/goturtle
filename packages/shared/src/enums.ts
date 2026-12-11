@@ -55,7 +55,7 @@ export type PaymentMethod = keyof typeof PaymentMethod;
 export const FeesPayer = e('BRAND', 'RECIPIENT');
 export type FeesPayer = keyof typeof FeesPayer;
 
-export const OrderSource = e('PORTAL', 'API', 'BULK_UPLOAD', 'SHOPIFY', 'WOOCOMMERCE', 'ADMIN', 'ORDER_LINK', 'EASYORDERS', 'ZID', 'SALLA', 'YOUCAN');
+export const OrderSource = e('PORTAL', 'API', 'BULK_UPLOAD', 'SHOPIFY', 'WOOCOMMERCE', 'ADMIN', 'ORDER_LINK', 'EASYORDERS', 'ZID', 'SALLA', 'YOUCAN', 'CUSTOM');
 export type OrderSource = keyof typeof OrderSource;
 
 export const FailureReason = e(
