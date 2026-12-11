@@ -567,6 +567,31 @@ describe('Universal connector — auto-suggest', () => {
     expect(single.mapping.root).toBe('');
   });
 
+  it('keys with a unit suffix and a nested payment type (order inside an event envelope)', () => {
+    const sample = {
+      event: 'order.created',
+      data: {
+        order: {
+          ref: 'W-7781',
+          state: 'new',
+          customer: { name: 'Mona Adel', phone: '01223344556' },
+          delivery: { street: '14 Makram Ebeid St', district: 'Nasr City', city: 'Cairo' },
+          totals: { subtotal_piasters: 84_900, grand_total_piasters: 89_900 },
+          payment: { type: 'card' },
+          items: [{ title: 'Leather bag', qty: 1, weight_g: 800 }],
+        },
+      },
+    };
+    const { mapping, missing, out } = run(sample);
+    expect(missing).toEqual([]);
+    expect(mapping.fields.amount?.from).toEqual([['data.order.totals.grand_total_piasters']]);
+    expect(mapping.amountUnit).toBe('PIASTERS');
+    expect(mapping.payment.from).toEqual(['data.order.payment.type']);
+    expect(mapping.items).toMatchObject({ path: 'data.order.items', name: ['title'], quantity: ['qty'], weight: ['weight_g'] });
+    expect(mapping.weightUnit).toBe('G');
+    expect(out).toMatchObject({ paymentMethod: 'PREPAID', recipient: { phone: '+201223344556' }, package: { weightGrams: 800, declaredValueCents: 89_900, description: '1× Leather bag' } });
+  });
+
   it('reports what it could not find, and never guesses ids from the customer', () => {
     const s = suggestMapping({ customer: { id: 55, email: 'x@example.com' }, items: [{ id: 9, name: 'Shirt' }], something: 'else' });
     expect(s.missing).toEqual(['name', 'phone', 'addressLine', 'amount']);

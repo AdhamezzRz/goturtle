@@ -71,7 +71,7 @@ const SYNONYMS = {
 type Target = keyof typeof SYNONYMS;
 
 /** Leaf keys that only make sense together with their parent ("city.name", "total.amount", "status.slug"). */
-const GENERIC_LEAF = new Set(keys('name', 'title', 'value', 'label', 'amount', 'slug', 'code', 'text', 'original', 'en', 'ar'));
+const GENERIC_LEAF = new Set(keys('name', 'title', 'value', 'label', 'amount', 'slug', 'code', 'text', 'original', 'en', 'ar', 'type', 'method', 'kind'));
 const SHIPPING_CTX = keys('shipping', 'shipping_address', 'shippingaddress', 'receiver', 'recipient', 'delivery', 'delivery_address', 'shipping_destination', 'shippingdestination', 'ship_to', 'shipto', 'destination');
 const CUSTOMER_CTX = keys('customer', 'buyer', 'client', 'contact', 'contact_details', 'contactdetails', 'user', 'address');
 const BILLING_CTX = keys('billing', 'billing_address', 'billingaddress', 'billing_info', 'billinginfo', 'default_address');
@@ -119,10 +119,26 @@ function toLeaf(p: PathInfo): Leaf | null {
   };
 }
 
+/** Unit suffixes merchants append to money and weight keys: "grand_total_piasters", "total_cents", "weight_g". */
+const UNIT_SUFFIX: Partial<Record<Target, RegExp>> = {
+  amount: /(?:in)?(?:piasters|piastres|piaster|piastre|cents|cent|egp)$/,
+  weight: /(?:in)?(?:kgs|kg|grams|gram|gms|gm|g)$/,
+  itemWeight: /(?:in)?(?:kgs|kg|grams|gram|gms|gm|g)$/,
+};
+/** A key or path that says the weight is in grams. */
+const GRAMS_HINT = /gram|gm|جرام|[_.\-\s]g$|weightg$/;
+
 const rank = (target: Target, key: string): number => {
   const list = SYNONYMS[target] as readonly string[];
   const i = list.indexOf(key);
-  return i < 0 ? 0 : 100 - Math.min(40, i);
+  if (i >= 0) return 100 - Math.min(40, i);
+  const suffix = UNIT_SUFFIX[target];
+  if (suffix) {
+    const bare = key.replace(suffix, '');
+    const j = bare && bare !== key ? list.indexOf(bare) : -1;
+    if (j >= 0) return 98 - Math.min(40, j);
+  }
+  return 0;
 };
 
 /** Context of a leaf: shipping beats root, root beats customer, customer beats billing; foreign containers are excluded. */
@@ -365,8 +381,8 @@ export function suggestMapping(sample: unknown): Suggestion {
     if (weight) {
       set('weight', single(weight), weight.score);
       const n = parseLooseNumber(weight.leaf.preview) ?? 0;
-      if (/gram|gm|جرام/.test(weight.leaf.path.toLowerCase()) || n >= 50) mapping.weightUnit = 'G';
-    } else if (mapping.items?.weight.some((p) => /gram|gm|جرام/.test(p.toLowerCase()))) {
+      if (GRAMS_HINT.test(weight.leaf.path.toLowerCase()) || n >= 50) mapping.weightUnit = 'G';
+    } else if (mapping.items?.weight.some((p) => GRAMS_HINT.test(p.toLowerCase()))) {
       mapping.weightUnit = 'G'; // e.g. Shopify-like line items carry `grams`
     }
     const notes = candidates(leaves, 'notes', { shape: textShape })[0];
