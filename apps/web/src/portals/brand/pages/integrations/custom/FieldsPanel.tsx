@@ -17,6 +17,13 @@ import {
   type CustomConnection, type CustomMapping, type CustomPreset, type FieldKey, type FieldRule, type MappingIssue, type PathInfo, type PreviewResponse, type SampleResponse, type SuggestResponse, type ValueRule,
 } from './types';
 
+/** Short stable key for a sample (query cache key — the sample itself can be large). */
+function hashOf(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return `${text.length}:${h}`;
+}
+
 const issuesOf = (err: unknown): MappingIssue[] => {
   if (err instanceof ApiError && err.code === 'INVALID_MAPPING') {
     const list = (err.details as { issues?: MappingIssue[] } | undefined)?.issues;
@@ -118,10 +125,13 @@ export function FieldsPanel({
 
   // ---------------------------------------------------------------- live preview
   const clean = useMemo(() => cleanMapping(mapping), [mapping]);
-  const request = useDebounced(useMemo(() => JSON.stringify({ sample, mapping: clean }), [sample, clean]), 500);
+  // The mapping is debounced while typing; a new sample is previewed at once.
+  const mappingJson = useMemo(() => JSON.stringify(clean), [clean]);
+  const settledMapping = useDebounced(mappingJson, 500);
+  const sampleKey = useMemo(() => hashOf(JSON.stringify(sample ?? null)), [sample]);
   const previewQ = useQuery({
-    queryKey: ['custom-preview', conn.id, request],
-    queryFn: () => api<PreviewResponse>(`/integrations/custom/${conn.id}/preview`, { method: 'POST', body: JSON.parse(request) }),
+    queryKey: ['custom-preview', conn.id, sampleKey, settledMapping],
+    queryFn: () => api<PreviewResponse>(`/integrations/custom/${conn.id}/preview`, { method: 'POST', body: { sample, mapping: JSON.parse(settledMapping) } }),
     enabled: hasSample && canEdit,
     placeholderData: keepPreviousData,
     retry: false,
@@ -135,7 +145,7 @@ export function FieldsPanel({
   }, [previewQ.data]);
   const liveIssues = previewQ.isError ? issuesOf(previewQ.error) : [];
   const issues = liveIssues.length ? liveIssues : saveIssues;
-  const waiting = hasSample && (previewQ.isFetching || request !== JSON.stringify({ sample, mapping: clean }));
+  const waiting = hasSample && (previewQ.isFetching || settledMapping !== mappingJson);
 
   const save = useMutation({
     mutationFn: () => api<{ mapping: CustomMapping }>(`/integrations/custom/${conn.id}/mapping`, { method: 'PUT', body: { mapping: clean } }),
@@ -221,14 +231,14 @@ export function FieldsPanel({
     </a>
   ) : null;
   const saveBar = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="flex min-w-0 flex-col gap-0.5 text-xs font-medium">
+    <div className="flex items-center justify-between gap-3">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-xs font-medium">
         {chip}
         <span className={cn(dirty ? 'text-amber-700 dark:text-amber-300' : 'text-ink-500')}>
           {dirty ? t('brand.custom.unsaved') : conn.mappingConfigured ? <span className="inline-flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-turtle-600" />{t('brand.custom.allSaved')}</span> : ''}
         </span>
       </span>
-      {canEdit && <Button icon={<Save className="h-4 w-4" />} loading={save.isPending} disabled={!dirty && conn.mappingConfigured} onClick={() => save.mutate()}>{t('brand.custom.save')}</Button>}
+      {canEdit && <Button className="shrink-0" icon={<Save className="h-4 w-4" />} loading={save.isPending} disabled={!dirty && conn.mappingConfigured} onClick={() => save.mutate()}>{t('brand.custom.save')}</Button>}
     </div>
   );
 
@@ -342,6 +352,8 @@ export function FieldsPanel({
                       label={t('brand.custom.items.path')}
                       value={mapping.items?.path ?? ''}
                       paths={lists}
+                      emptyLabel={t('brand.custom.items.none')}
+                      pickOnly={hasSample}
                       onChange={(v) => set({ items: v ? { path: v, name: mapping.items?.name ?? [], quantity: mapping.items?.quantity ?? [], weight: mapping.items?.weight ?? [] } : null })}
                     />
                   )}
@@ -423,8 +435,8 @@ export function FieldsPanel({
         )}
       </div>
 
-      {/* Phone: the save bar stays in reach while scrolling the fields. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-ink-100 bg-white/95 px-4 py-3 backdrop-blur dark:border-ink-800 dark:bg-ink-950/95 lg:hidden">{saveBar}</div>
+      {/* Phone: the save bar stays in reach while scrolling the fields — just above the portal's bottom navigation. */}
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-ink-100 bg-white/95 px-4 py-3 backdrop-blur dark:border-ink-800 dark:bg-ink-950/95 lg:hidden">{saveBar}</div>
 
       <ConfirmDialog open={!!pending} onClose={() => setPending(null)} onConfirm={() => pending && applySuggestion(pending)} title={t('brand.custom.suggest.replaceTitle')} description={t('brand.custom.suggest.replaceBody')} confirmLabel={t('brand.custom.suggest')} />
     </div>

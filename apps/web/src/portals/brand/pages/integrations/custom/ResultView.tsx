@@ -32,6 +32,22 @@ export function rejectionText(r: Pick<CustomResult, 'code' | 'reason'>): { text:
   return { text: detail ?? translate('brand.custom.reject.generic'), detail: null };
 }
 
+/**
+ * The connection's stored "last problem" (`<reference>: <CODE>: <message>`) in the
+ * reader's language, with the server's sentence kept as the detail.
+ */
+export function LastError({ value, className }: { value: string; className?: string }) {
+  const m = /^(.*?):\s*([A-Z][A-Z_]+):\s*([\s\S]*)$/.exec(value);
+  const why = m ? rejectionText({ code: m[2], reason: m[3] }) : null;
+  if (!m || !why) return <span className={cn('min-w-0 break-words', className)} dir="auto">{value}</span>;
+  return (
+    <span className={cn('min-w-0', className)}>
+      <bdi className="font-mono font-semibold">{m[1]}</bdi> — {why.text}
+      {why.detail && <span className="mt-0.5 block break-words text-xs opacity-80" dir="auto">{why.detail}</span>}
+    </span>
+  );
+}
+
 /** The outcome of mapping one order: the would-be shipment, or exactly why not. */
 export function ResultView({ result, compact }: { result: CustomResult; compact?: boolean }) {
   const { t, locale } = useI18n();

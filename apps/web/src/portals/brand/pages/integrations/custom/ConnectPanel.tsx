@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowUpRight, FlaskConical, KeyRound, Link2, ShieldCheck
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { num } from '@/lib/format';
 import { errorMessage, useI18n } from '@/i18n';
 import { Button, Card, Modal } from '@/components/ui';
 import { LangTabs, SecretBox } from '@/portals/brand/components/devtools';
@@ -62,6 +63,42 @@ function snippets(url: string, secret: string, body: string) {
 }
 
 const TOOLS = ['zapier', 'make', 'n8n'] as const;
+
+/** Ways to authenticate, with the exact header / query a sender sets. */
+const AUTH = [
+  { key: 'header', code: 'Authorization: Bearer <secret>' },
+  { key: 'hmac', code: 'X-GoTurtle-Signature: sha256=<signature>' },
+  { key: 'url', code: '…/orders?token=<secret>' },
+] as const;
+const ANSWERS = [200, 401, 404, 413, 429] as const;
+const ACTIONS = ['created', 'duplicate', 'cancelled', 'ignored', 'rejected'];
+
+/**
+ * What to enter in each tool, step by step. App, module, node and field names are
+ * the ones in each vendor's own documentation (Zapier "Webhooks by Zapier",
+ * Make "HTTP › Make a request", n8n "HTTP Request"); they stay in English because
+ * that is how the tools show them.
+ */
+const RECIPES: Record<(typeof TOOLS)[number], string[][]> = {
+  zapier: [
+    ['Webhooks by Zapier'],
+    ['POST'],
+    ['URL = {url}', 'Payload Type = JSON', 'Data = name, phone, address, total …'],
+    ['Authorization = Bearer {secret}'],
+  ],
+  make: [
+    ['HTTP › Make a request'],
+    ['URL = {url}', 'Method = POST'],
+    ['Headers: Authorization = Bearer {secret}'],
+    ['Body content type = application/JSON', 'Body input method = JSON string', 'Body content = { "name": "…", "phone": "…" }'],
+  ],
+  n8n: [
+    ['HTTP Request'],
+    ['Method = POST', 'URL = {url}'],
+    ['Send Headers = on', 'Authorization = Bearer {secret}'],
+    ['Send Body = on', 'Body Content Type = JSON', 'Specify Body = Using JSON'],
+  ],
+};
 const TOOL_LABEL: Record<(typeof TOOLS)[number], string> = { zapier: 'Zapier', make: 'Make', n8n: 'n8n' };
 
 /**
@@ -114,19 +151,35 @@ export function ConnectPanel({ conn, sample, dirty }: { conn: CustomConnection; 
 
         <Card>
           <Title icon={<ShieldCheck className="h-4 w-4" />} title={t('brand.custom.auth.title')} />
-          <ol className="list-decimal space-y-2 ps-5 text-sm text-ink-700 dark:text-ink-200">
-            <li>{t('brand.custom.auth.header')}</li>
-            <li>{t('brand.custom.auth.hmac')}</li>
-            <li className={cn(!conn.auth.allowUrlToken && 'text-ink-400 line-through')}>{t('brand.custom.auth.url')}</li>
+          <ol className="space-y-3">
+            {AUTH.map((m, i) => {
+              const off = m.key === 'url' && !conn.auth.allowUrlToken;
+              return (
+                <li key={m.key} className={cn('flex gap-3', off && 'opacity-50')}>
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink-100 text-xs font-bold text-ink-600 dark:bg-ink-800 dark:text-ink-300">{num(i + 1)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-ink-900 dark:text-white">{t(`brand.custom.auth.${m.key}.t`)}</p>
+                    <Code>{m.code}</Code>
+                    <p className="mt-1 text-xs text-ink-500">{off ? t('brand.custom.auth.off') : t(`brand.custom.auth.${m.key}.n`)}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ol>
           <div className="mt-4 border-t border-ink-100 pt-4 dark:border-ink-800">
             <p className="mb-2 text-sm font-semibold text-ink-900 dark:text-white">{t('brand.custom.answers.title')}</p>
-            <ul className="space-y-1.5 text-xs text-ink-600 dark:text-ink-300">
-              <li>{t('brand.custom.answers.200')}</li>
-              <li>{t('brand.custom.answers.401')}</li>
-              <li>{t('brand.custom.answers.other')}</li>
-              <li className="font-medium text-turtle-700 dark:text-turtle-400">{t('brand.custom.answers.safe')}</li>
+            <ul className="space-y-2 text-xs text-ink-600 dark:text-ink-300">
+              {ANSWERS.map((code) => (
+                <li key={code} className="flex gap-2">
+                  <span dir="ltr" className={cn('h-fit shrink-0 rounded-md px-1.5 py-0.5 font-mono font-semibold', code === 200 ? 'bg-turtle-100 text-turtle-800 dark:bg-turtle-950 dark:text-turtle-300' : 'bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200')}>{code}</span>
+                  <span className="min-w-0">
+                    {t(`brand.custom.answers.${code}`)}
+                    {code === 200 && <span dir="ltr" className="mt-1 flex flex-wrap gap-1">{ACTIONS.map((a) => <code key={a} className="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-[11px] text-ink-700 dark:bg-ink-800 dark:text-ink-200">{a}</code>)}</span>}
+                  </span>
+                </li>
+              ))}
             </ul>
+            <p className="mt-3 text-xs font-medium text-turtle-700 dark:text-turtle-400">{t('brand.custom.answers.safe')}</p>
           </div>
         </Card>
 
@@ -153,8 +206,20 @@ export function ConnectPanel({ conn, sample, dirty }: { conn: CustomConnection; 
               </button>
             ))}
           </div>
-          <ol className="list-decimal space-y-2 ps-5 text-sm text-ink-700 dark:text-ink-200">
-            {[1, 2, 3, 4].map((n) => <li key={n}>{t(`brand.custom.recipe.${tool}.${n}`)}</li>)}
+          <ol className="space-y-3">
+            {RECIPES[tool].map((lines, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink-100 text-xs font-bold text-ink-600 dark:bg-ink-800 dark:text-ink-300">{num(i + 1)}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-ink-700 dark:text-ink-200">{t(`brand.custom.recipe.${tool}.${i + 1}`)}</p>
+                  {lines.map((l) => <Code key={l}>{l.replace('{url}', conn.webhookUrl).replace('{secret}', secret)}</Code>)}
+                </div>
+              </li>
+            ))}
+            <li className="flex gap-3">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-turtle-600 text-xs font-bold text-white">{num(RECIPES[tool].length + 1)}</span>
+              <p className="min-w-0 flex-1 text-sm text-ink-700 dark:text-ink-200">{t('brand.custom.recipe.last')}</p>
+            </li>
           </ol>
           {tool === 'zapier' && <p className="mt-3 text-xs text-ink-500">{t('brand.custom.recipe.zapier.note')}</p>}
         </Card>
@@ -170,6 +235,11 @@ export function ConnectPanel({ conn, sample, dirty }: { conn: CustomConnection; 
       </Modal>
     </div>
   );
+}
+
+/** One line of something to type or pick — always left-to-right, even inside Arabic text. */
+function Code({ children }: { children: string }) {
+  return <code dir="ltr" className="mt-1 block w-fit max-w-full break-all rounded-lg bg-ink-100 px-2 py-1 text-start font-mono text-xs text-ink-800 dark:bg-ink-800 dark:text-ink-100">{children}</code>;
 }
 
 function Title({ icon, title, subtitle }: { icon?: ReactNode; title: string; subtitle?: string }) {

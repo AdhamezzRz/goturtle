@@ -8,7 +8,7 @@ import type { FieldRule, PathInfo } from './types';
 const CUSTOM = '__type__';
 const short = (s: string, n = 34) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const selectClass =
-  'h-10 w-full min-w-0 rounded-xl border border-ink-200 bg-white px-3 font-mono text-[13px] text-ink-900 outline-none transition focus:border-turtle-500 focus:ring-2 focus:ring-turtle-500/20 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-50';
+  'h-10 w-full min-w-0 rounded-xl border border-ink-200 bg-white px-3 text-sm text-ink-900 outline-none transition focus:border-turtle-500 focus:ring-2 focus:ring-turtle-500/20 dark:border-ink-700 dark:bg-ink-900 dark:text-ink-50';
 
 /** Leaves a merchant can read a value from (lists and objects are not values). */
 export const valuePaths = (paths: PathInfo[]) => paths.filter((p) => p.type !== 'list' && p.type !== 'object');
@@ -19,12 +19,12 @@ export const valuePaths = (paths: PathInfo[]) => paths.filter((p) => p.type !== 
  * field is not in it.
  */
 export function PathSelect({
-  id, value, onChange, paths, label, invalid,
-}: { id?: string; value: string; onChange: (v: string) => void; paths: PathInfo[]; label?: string; invalid?: boolean }) {
+  id, value, onChange, paths, label, invalid, emptyLabel, pickOnly,
+}: { id?: string; value: string; onChange: (v: string) => void; paths: PathInfo[]; label?: string; invalid?: boolean; emptyLabel?: string; pickOnly?: boolean }) {
   const { t } = useI18n();
   const known = useMemo(() => new Set(paths.map((p) => p.path)), [paths]);
   const [typing, setTyping] = useState(false);
-  const manual = typing || !paths.length;
+  const manual = typing || (!paths.length && !pickOnly);
   if (manual) {
     return (
       <div className="flex min-w-0 items-center gap-1">
@@ -49,7 +49,7 @@ export function PathSelect({
         else onChange(e.target.value);
       }}
     >
-      <option value="">{t('brand.custom.notMapped')}</option>
+      <option value="">{emptyLabel ?? t('brand.custom.notMapped')}</option>
       {value && !known.has(value) && <option value={value}>{`${value}  (${t('brand.custom.notInSample')})`}</option>}
       {paths.map((p) => (
         <option key={p.path} value={p.path}>{p.preview ? `${p.path}  =  ${short(p.preview)}` : p.path}</option>

@@ -11,6 +11,7 @@ import { errorMessage, useI18n } from '@/i18n';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Skeleton, StateBadge, Tabs } from '@/components/ui';
 import { ConnectPanel } from './ConnectPanel';
 import { FieldsPanel } from './FieldsPanel';
+import { LastError } from './ResultView';
 import { SettingsPanel } from './SettingsPanel';
 import { cleanMapping, emptyMapping, type CustomConnection, type CustomMapping, type CustomPreset } from './types';
 import './i18n';
@@ -85,7 +86,7 @@ function List() {
                 </div>
                 {c.lastError && (
                   <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="min-w-0 break-words" dir="auto">{c.lastError}</span>
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><LastError value={c.lastError} />
                   </p>
                 )}
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
@@ -247,7 +248,7 @@ function Editor({ id }: { id: string }) {
       {conn.lastError && (
         <p className="mb-4 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="min-w-0"><span className="font-semibold">{t('brand.custom.lastError')}: </span><span className="break-words" dir="auto">{conn.lastError}</span></span>
+          <span className="min-w-0"><span className="font-semibold">{t('brand.custom.lastError')}: </span><LastError value={conn.lastError} /></span>
         </p>
       )}
       <Tabs
