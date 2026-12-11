@@ -876,10 +876,59 @@ export const integrationConnections = mysqlTable(
     status: mysqlEnum(IntegrationStatus).notNull().default('ACTIVE'),
     lastSyncAt: ts(),
     lastError: varchar({ length: 1000 }),
+    /** Webhooks GoTurtle registered in the store through its API: { items: [{ id, topic }], registeredAt, secretSource }. */
+    remoteWebhooks: jsonOf<Record<string, unknown> | null>(),
+    lastReconcileAt: ts(),
+    lastEventAt: ts(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex('integ_uq').on(t.brandId, t.provider, t.shopDomain)],
+);
+
+/**
+ * Everything a store connection received (INBOUND) or pushed back to the store
+ * (OUTBOUND): one row per event with its outcome, a human reason and — for
+ * events worth replaying — the redacted, size-capped payload.
+ * OUTBOUND rows double as the retry queue (PENDING / FAILED + nextAttemptAt).
+ */
+export const integrationEvents = mysqlTable(
+  'integration_events',
+  {
+    id: id(),
+    connectionId: ref().notNull().references(() => integrationConnections.id, { onDelete: 'cascade' }),
+    brandId: ref().notNull(),
+    direction: varchar({ length: 10 }).$type<'INBOUND' | 'OUTBOUND'>().notNull(),
+    kind: varchar({ length: 40 }).notNull(), // order.create | order.cancel | order.other | ping | signature | status.sync | import.run | webhooks.setup
+    topic: varchar({ length: 120 }), // the store's own topic / the action pushed to the store
+    origin: varchar({ length: 12 }).$type<'WEBHOOK' | 'IMPORT' | 'RECONCILE' | 'REPLAY' | 'SYSTEM'>().notNull().default('WEBHOOK'),
+    externalId: varchar({ length: 100 }),
+    reference: varchar({ length: 100 }),
+    outcome: varchar({ length: 12 }).$type<'PENDING' | 'CREATED' | 'DUPLICATE' | 'CANCELLED' | 'SKIPPED' | 'REJECTED' | 'FAILED' | 'SYNCED'>().notNull(),
+    reason: varchar({ length: 1000 }),
+    orderId: ref(),
+    trackingNumber: varchar({ length: 32 }),
+    payload: jsonOf<Record<string, unknown> | null>(),
+    payloadBytes: int().notNull().default(0),
+    replayable: boolean().notNull().default(false),
+    replayOfId: ref(),
+    replayedAt: ts(),
+    resolvedAt: ts(), // a later replay of this event succeeded
+    dedupeKey: varchar({ length: 160 }),
+    attempts: int().notNull().default(1), // INBOUND: times seen; OUTBOUND: delivery attempts
+    nextAttemptAt: ts(),
+    httpStatus: int(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('integ_events_dedupe_uq').on(t.connectionId, t.dedupeKey),
+    index('integ_events_conn_idx').on(t.connectionId, t.createdAt),
+    index('integ_events_brand_idx').on(t.brandId, t.createdAt),
+    index('integ_events_due_idx').on(t.outcome, t.nextAttemptAt),
+    index('integ_events_external_idx').on(t.connectionId, t.externalId),
+    index('integ_events_created_idx').on(t.createdAt),
+  ],
 );
 
 export const notifications = mysqlTable(
