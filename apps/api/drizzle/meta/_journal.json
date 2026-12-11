@@ -78,6 +78,13 @@
       "when": 1796800010000,
       "tag": "0010_hero_incidents",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1796800012000,
+      "tag": "0012_custom_integrations",
+      "breakpoints": true
     }
   ]
 }

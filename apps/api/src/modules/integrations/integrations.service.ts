@@ -263,6 +263,15 @@ export class IntegrationsService {
     return { ok: true, action: 'ignored', reason: `Topic ${topic || '(none)'} is not handled` };
   }
 
+  /**
+   * The idempotent import path, for connectors that live outside this service
+   * (the universal / custom connector): same duplicate check, rejection
+   * recording and brand notification as the built-in connectors.
+   */
+  importMappedOrder(connection: ConnectionRow, externalId: string, map: () => CreateOrderInput, reference: string | null): Promise<InboundResult> {
+    return this.importOrder(connection, externalId, map, reference);
+  }
+
   private async importOrder(c: ConnectionRow, externalId: string, map: () => CreateOrderInput, reference: string | null): Promise<InboundResult> {
     const existing = externalId ? await this.findImported(c.brandId, externalId, reference) : null;
     if (existing) return { ok: true, action: 'duplicate', trackingNumber: existing.trackingNumber };
@@ -455,7 +464,7 @@ export class IntegrationsService {
   /** Connection for the API: no credentials; inbound secret only for the brand owner. */
   private present(c: ConnectionRow, withSecret: boolean) {
     const creds = this.credentials(c);
-    const slug = isMarketplace(c.provider) ? MARKETPLACE_META[c.provider].slug : c.provider === 'SHOPIFY' ? 'shopify' : 'woocommerce';
+    const slug = c.provider === 'CUSTOM' ? 'custom' : isMarketplace(c.provider) ? MARKETPLACE_META[c.provider].slug : c.provider === 'SHOPIFY' ? 'shopify' : 'woocommerce';
     return {
       id: c.id,
       brandId: c.brandId,
@@ -475,6 +484,7 @@ export class IntegrationsService {
 }
 
 function providerLabel(provider: string): string {
+  if (provider === 'CUSTOM') return 'Custom integration';
   return isMarketplace(provider) ? MARKETPLACE_META[provider].label : provider === 'SHOPIFY' ? 'Shopify' : 'WooCommerce';
 }
 
