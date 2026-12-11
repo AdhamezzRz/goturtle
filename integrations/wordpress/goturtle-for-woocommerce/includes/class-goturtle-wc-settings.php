@@ -37,16 +37,16 @@ class GoTurtle_WC_Settings {
 	 */
 	public static function defaults() {
 		return array(
-			'api_base'            => GOTURTLE_WC_DEFAULT_API_BASE,
-			'api_key'             => '',
-			'auto_send'           => 'yes',
-			'auto_send_statuses'  => array( 'processing' ),
-			'service_level'       => 'STANDARD',
-			'cod_methods'         => array( 'cod' ),
-			'default_weight'      => 1000,
-			'cancel_with_order'   => 'yes',
-			'customer_tracking'   => 'yes',
-			'status_map'          => array(
+			'api_base'           => GOTURTLE_WC_DEFAULT_API_BASE,
+			'api_key'            => '',
+			'auto_send'          => 'yes',
+			'auto_send_statuses' => array( 'processing' ),
+			'service_level'      => 'STANDARD',
+			'cod_methods'        => array( 'cod' ),
+			'default_weight'     => 1000,
+			'cancel_with_order'  => 'yes',
+			'customer_tracking'  => 'yes',
+			'status_map'         => array(
 				'PICKED_UP'        => '',
 				'OUT_FOR_DELIVERY' => '',
 				'DELIVERED'        => 'completed',

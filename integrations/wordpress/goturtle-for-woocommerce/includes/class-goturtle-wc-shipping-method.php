@@ -60,6 +60,13 @@ class GoTurtle_WC_Shipping_Method extends WC_Shipping_Method {
 				'description'       => __( 'A fixed amount added to (or, when negative, taken off) the GoTurtle fee, in your store currency.', 'goturtle-for-woocommerce' ),
 				'sanitize_callback' => array( $this, 'sanitize_money' ),
 			),
+			'include_cod'   => array(
+				'title'       => __( 'Cash on delivery fee', 'goturtle-for-woocommerce' ),
+				'type'        => 'checkbox',
+				'label'       => __( 'Include GoTurtle\'s cash collection fee in the price', 'goturtle-for-woocommerce' ),
+				'default'     => 'no',
+				'description' => __( 'The payment method is not known yet when the price is shown, so with this on the collection fee is added for every customer.', 'goturtle-for-woocommerce' ),
+			),
 			'free_over'     => array(
 				'title'             => __( 'Free delivery from', 'goturtle-for-woocommerce' ),
 				'type'              => 'price',
@@ -101,7 +108,8 @@ class GoTurtle_WC_Shipping_Method extends WC_Shipping_Method {
 	public function is_available( $package ) {
 		$country   = isset( $package['destination']['country'] ) ? $package['destination']['country'] : '';
 		$available = $this->is_enabled() && 'EGP' === get_woocommerce_currency() && ( '' === $country || 'EG' === $country );
-		return (bool) apply_filters( 'woocommerce_shipping_' . $this->id . '_is_available', $available, $package, $this );
+		// WooCommerce's own filter for shipping-method availability (same name its base class applies), kept so store customisations still work.
+		return (bool) apply_filters( 'woocommerce_shipping_' . $this->id . '_is_available', $available, $package, $this ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	}
 
 	/**
@@ -195,9 +203,13 @@ class GoTurtle_WC_Shipping_Method extends WC_Shipping_Method {
 			'address'       => function_exists( 'mb_substr' ) ? mb_substr( $address, 0, 500 ) : substr( $address, 0, 500 ),
 			'weightGrams'   => $grams,
 			'serviceLevel'  => (string) GoTurtle_WC_Settings::get( 'service_level' ),
-			// The delivery fee itself does not depend on how the customer pays; cash handling is settled between the store and GoTurtle.
 			'paymentMethod' => 'PREPAID',
 		);
+		if ( 'yes' === $this->get_option( 'include_cod', 'no' ) ) {
+			// Price it as a cash order of the cart value, rounded to whole pounds so small cart changes reuse the cached answer.
+			$args['paymentMethod']  = 'COD';
+			$args['codAmountCents'] = min( 10000000, (int) round( isset( $package['contents_cost'] ) ? (float) $package['contents_cost'] : 0 ) * 100 );
+		}
 
 		$cache_key = 'goturtle_wc_q_' . md5( wp_json_encode( $args ) . '|' . GoTurtle_WC_Settings::api_base() );
 		$cached    = get_transient( $cache_key );

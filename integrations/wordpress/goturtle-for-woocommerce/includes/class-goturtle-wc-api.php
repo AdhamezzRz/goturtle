@@ -8,8 +8,10 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Thin wrapper around the WordPress HTTP API. Every call returns the same
- * shape so callers can decide between "show the error" and "try again later":
+ * Thin wrapper around the WordPress HTTP API.
+ *
+ * Every call returns the same shape so callers can decide between "show the
+ * error" and "try again later":
  *
  *   array(
  *     'ok'        => bool,
@@ -171,13 +173,13 @@ class GoTurtle_WC_API {
 	}
 
 	/**
-	 * Asks for a short-lived link to the printable label.
+	 * Asks for a short-lived link that prints the labels of one or more shipments.
 	 *
-	 * @param string $id GoTurtle order id.
+	 * @param string[] $ids GoTurtle order ids (50 at most).
 	 * @return array
 	 */
-	public static function label_link( $id ) {
-		return self::request( 'POST', '/orders/' . rawurlencode( $id ) . '/label-link', array() );
+	public static function labels_link( $ids ) {
+		return self::request( 'POST', '/orders/labels/link', array( 'ids' => array_values( $ids ) ) );
 	}
 
 	/**
@@ -213,13 +215,14 @@ class GoTurtle_WC_API {
 	/**
 	 * Tells GoTurtle this store was disconnected (removes the webhook).
 	 *
+	 * @param array|null $creds Optional credentials (used when the saved key was just removed).
 	 * @return array
 	 */
-	public static function disconnect() {
+	public static function disconnect( $creds = null ) {
 		$query = array(
 			'platform' => 'WOOCOMMERCE',
 			'siteUrl'  => home_url(),
 		);
-		return self::request( 'DELETE', '/plugins/connection?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 ), null, array(), 10 );
+		return self::request( 'DELETE', '/plugins/connection?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 ), null, array(), 10, $creds );
 	}
 }

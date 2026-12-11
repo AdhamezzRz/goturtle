@@ -254,12 +254,14 @@ class GoTurtle_WC_Orders {
 		$order->delete_meta_data( self::META_NEXT_RETRY );
 		$order->save();
 
-		$note = $adopted
+		if ( $adopted ) {
 			/* translators: %s: tracking number. */
-			? __( 'GoTurtle: linked to the existing shipment %s (same order number).', 'goturtle-for-woocommerce' )
+			$note = __( 'GoTurtle: linked to the existing shipment %s (same order number).', 'goturtle-for-woocommerce' );
+		} else {
 			/* translators: %s: tracking number. */
-			: __( 'GoTurtle: shipment created, tracking number %s.', 'goturtle-for-woocommerce' );
-		$order->add_order_note( sprintf( $note, $data['trackingNumber'] ) );
+			$note = __( 'GoTurtle: shipment created, tracking number %s.', 'goturtle-for-woocommerce' );
+		}
+		$order->add_order_note( sprintf( $note, sanitize_text_field( $data['trackingNumber'] ) ) );
 
 		/**
 		 * Fires after a GoTurtle shipment was created or linked for an order.
@@ -558,17 +560,19 @@ class GoTurtle_WC_Orders {
 		$order->save();
 
 		$label = GoTurtle_WC_Settings::status_label( $status );
-		$note  = $reason
-			/* translators: 1: shipment status, 2: reason code. */
-			? sprintf( __( 'GoTurtle: %1$s (%2$s).', 'goturtle-for-woocommerce' ), $label, self::reason_label( $reason ) )
+		if ( $reason ) {
+			/* translators: 1: shipment status, 2: reason, e.g. "customer did not answer". */
+			$note = sprintf( __( 'GoTurtle: %1$s (%2$s).', 'goturtle-for-woocommerce' ), $label, self::reason_label( $reason ) );
+		} else {
 			/* translators: %s: shipment status. */
-			: sprintf( __( 'GoTurtle: %s.', 'goturtle-for-woocommerce' ), $label );
+			$note = sprintf( __( 'GoTurtle: %s.', 'goturtle-for-woocommerce' ), $label );
+		}
 
 		$map    = (array) GoTurtle_WC_Settings::get( 'status_map' );
 		$target = $map_status && ! empty( $map[ $status ] ) ? $map[ $status ] : '';
 		// Never reopen an order the merchant already closed by hand.
 		if ( $target && $order->get_status() !== $target && ! in_array( $order->get_status(), array( 'refunded', 'cancelled', 'trash' ), true ) ) {
-			$order->update_status( $target, $note . ' ' );
+			$order->update_status( $target, $note );
 		} else {
 			$order->add_order_note( $note );
 		}
@@ -595,8 +599,14 @@ class GoTurtle_WC_Orders {
 			'CUSTOMER_UNREACHABLE' => __( 'customer did not answer', 'goturtle-for-woocommerce' ),
 			'CUSTOMER_REFUSED'     => __( 'customer refused the parcel', 'goturtle-for-woocommerce' ),
 			'CUSTOMER_RESCHEDULED' => __( 'customer asked for another day', 'goturtle-for-woocommerce' ),
+			'CUSTOMER_NOT_PRESENT' => __( 'customer was not at the address', 'goturtle-for-woocommerce' ),
 			'WRONG_ADDRESS'        => __( 'wrong address', 'goturtle-for-woocommerce' ),
-			'CANCELLED_BY_BRAND'   => __( 'cancelled by the store', 'goturtle-for-woocommerce' ),
+			'INCOMPLETE_ADDRESS'   => __( 'incomplete address', 'goturtle-for-woocommerce' ),
+			'NO_CASH'              => __( 'customer did not have the cash', 'goturtle-for-woocommerce' ),
+			'OUT_OF_ZONE'          => __( 'address outside the delivery area', 'goturtle-for-woocommerce' ),
+			'PACKAGE_DAMAGED'      => __( 'parcel damaged', 'goturtle-for-woocommerce' ),
+			'SECURITY_ACCESS'      => __( 'courier could not enter the building or compound', 'goturtle-for-woocommerce' ),
+			'OTHER'                => __( 'other reason', 'goturtle-for-woocommerce' ),
 		);
 		return isset( $labels[ $reason ] ) ? $labels[ $reason ] : strtolower( str_replace( '_', ' ', $reason ) );
 	}

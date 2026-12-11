@@ -1,0 +1,143 @@
+/* GoTurtle for WooCommerce — wp-admin styles. Logical properties keep it correct in RTL. */
+
+.goturtle-wc-status {
+	margin: 16px 0;
+	padding: 12px 16px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-inline-start: 4px solid #72aee6;
+	max-width: 760px;
+}
+
+.goturtle-wc-status.is-ok {
+	border-inline-start-color: #00a32a;
+}
+
+.goturtle-wc-status.is-error {
+	border-inline-start-color: #d63638;
+}
+
+.goturtle-wc-status p,
+.goturtle-wc-status ul {
+	margin: 6px 0 0;
+}
+
+.goturtle-wc-status ul {
+	list-style: disc;
+	padding-inline-start: 20px;
+}
+
+.goturtle-wc-warn {
+	color: #8a5a00;
+}
+
+.goturtle-wc-checks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 18px;
+	margin: 8px 0;
+	max-width: 760px;
+}
+
+.goturtle-wc-test-result {
+	margin-top: 8px;
+	max-width: 520px;
+}
+
+.goturtle-wc-test-result:empty {
+	display: none;
+}
+
+.goturtle-wc-test-result.is-ok,
+.goturtle-wc-test-result.is-warning,
+.goturtle-wc-test-result.is-error {
+	padding: 8px 12px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-inline-start: 4px solid #00a32a;
+}
+
+.goturtle-wc-test-result.is-warning {
+	border-inline-start-color: #dba617;
+}
+
+.goturtle-wc-test-result.is-error {
+	border-inline-start-color: #d63638;
+}
+
+.goturtle-wc-test-result p {
+	margin: 2px 0;
+}
+
+.goturtle-wc-label {
+	display: block;
+	font-size: 11px;
+	color: #646970;
+}
+
+.goturtle-wc-tracking strong {
+	font-size: 14px;
+	letter-spacing: 0.02em;
+	user-select: all;
+}
+
+.goturtle-wc-actions .button {
+	margin-block-end: 4px;
+}
+
+.goturtle-wc-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 10px;
+	background: #e7e8ea;
+	color: #2c3338;
+	font-size: 12px;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.goturtle-wc-badge--delivered {
+	background: #c6e1c6;
+	color: #2c4700;
+}
+
+.goturtle-wc-badge--out_for_delivery,
+.goturtle-wc-badge--picked_up,
+.goturtle-wc-badge--received_at_hub,
+.goturtle-wc-badge--assigned {
+	background: #c8d7e1;
+	color: #003d66;
+}
+
+.goturtle-wc-badge--failed_attempt,
+.goturtle-wc-badge--rescheduled,
+.goturtle-wc-badge--on_hold,
+.goturtle-wc-badge--return_pending,
+.goturtle-wc-badge--return_out {
+	background: #f8dda7;
+	color: #573b00;
+}
+
+.goturtle-wc-badge--returned,
+.goturtle-wc-badge--cancelled,
+.goturtle-wc-badge--lost,
+.goturtle-wc-badge--damaged,
+.goturtle-wc-badge--error {
+	background: #eba3a3;
+	color: #570000;
+}
+
+.goturtle-wc-error {
+	margin: 0 0 8px;
+	padding: 8px 10px;
+	background: #fcf0f1;
+	border-inline-start: 4px solid #d63638;
+}
+
+.goturtle-wc-danger {
+	color: #b32d2e;
+}
+
+.column-goturtle {
+	width: 12ch;
+}
