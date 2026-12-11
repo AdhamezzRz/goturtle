@@ -45,6 +45,7 @@ registerDictionary({
   'brand.source.SHOPIFY': { en: 'Shopify', ar: 'شوبيفاي' },
   'brand.source.WOOCOMMERCE': { en: 'WooCommerce', ar: 'ووكومرس' },
   'brand.source.ADMIN': { en: 'GoTurtle team', ar: 'فريق جو تيرتل' },
+  'brand.source.CUSTOM': { en: 'Custom website', ar: 'موقع خاص' },
   'brand.vehicle.MOTORCYCLE': { en: 'Motorcycle', ar: 'موتوسيكل' },
   'brand.vehicle.SCOOTER': { en: 'Scooter', ar: 'سكوتر' },
   'brand.vehicle.BICYCLE': { en: 'Bicycle', ar: 'عجلة' },

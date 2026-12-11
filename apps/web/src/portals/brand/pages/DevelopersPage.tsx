@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle, BookOpen, CheckCircle2, Eye, History, KeyRound, Pause, Pencil, Play, Plug, Plus, RefreshCw, Send, ShoppingBag, Store, Trash2, Webhook, XCircle,
@@ -28,7 +29,11 @@ export default function DevelopersPage() {
   const tab = (['keys', 'webhooks', 'stores', 'marketplaces', 'docs'].includes(f.tab) ? f.tab : 'keys') as Tab;
   return (
     <div>
-      <PageHeader title={t('brand.nav.developers')} subtitle={t('brand.dev.subtitle')} />
+      <PageHeader
+        title={t('brand.nav.developers')}
+        subtitle={t('brand.dev.subtitle')}
+        actions={<Link to="/brand/integrations/custom"><Button variant="outline" size="sm" icon={<Plug className="h-4 w-4" />}>{t('brand.nav.customIntegration')}</Button></Link>}
+      />
       <Tabs
         value={tab}
         onChange={(v) => setF({ tab: v })}

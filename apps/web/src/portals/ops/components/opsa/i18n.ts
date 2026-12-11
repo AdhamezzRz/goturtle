@@ -118,6 +118,7 @@ registerDictionary({
   'ops.opsa.source.SHOPIFY': { en: 'Shopify', ar: 'شوبيفاي' },
   'ops.opsa.source.WOOCOMMERCE': { en: 'WooCommerce', ar: 'ووكومرس' },
   'ops.opsa.source.ADMIN': { en: 'operations', ar: 'العمليات' },
+  'ops.opsa.source.CUSTOM': { en: 'custom website', ar: 'موقع خاص' },
   'ops.opsa.actor.STAFF': { en: 'Staff', ar: 'الموظفين' },
   'ops.opsa.actor.BRAND': { en: 'Brand', ar: 'التاجر' },
   'ops.opsa.actor.COURIER': { en: 'Hero', ar: 'المندوب' },
