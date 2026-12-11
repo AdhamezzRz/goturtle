@@ -8,6 +8,7 @@ import { OrdersBulkService } from './orders-bulk.service';
 import { OrderFactoryService } from './order-factory.service';
 import { OrderWorkflowService } from './order-workflow.service';
 import { ORDER_INTAKE } from './orders.contract';
+import { IdempotencyService } from './idempotency.service';
 
 /**
  * Orders: intake, the status workflow, bulk upload, labels and export.
@@ -22,6 +23,7 @@ import { ORDER_INTAKE } from './orders.contract';
     OrderWorkflowService,
     OrdersService,
     OrdersBulkService,
+    IdempotencyService,
     { provide: ORDER_INTAKE, useExisting: OrdersService },
   ],
   exports: [ORDER_INTAKE, OrdersService, OrderWorkflowService, OrderFactoryService],

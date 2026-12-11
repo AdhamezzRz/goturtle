@@ -1,8 +1,8 @@
 import {
-  Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res, UploadedFile, UseInterceptors,
+  Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Res, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiQuery, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiHeader, ApiOperation, ApiQuery, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
 import { eq } from 'drizzle-orm';
@@ -17,6 +17,7 @@ import { orders } from '../../db/schema';
 import { cairoToday } from '../../db/helpers';
 import { OrdersService } from './orders.service';
 import { OrdersBulkService } from './orders-bulk.service';
+import { IDEMPOTENCY_HEADER, IDEMPOTENCY_REPLAYED_HEADER, IdempotencyService } from './idempotency.service';
 import { BulkOrdersDto, CancelOrderDto, ChangeStatusDto, CreateOrderDto, LabelsDto, OrderListQuery, UpdateOrderDto } from './orders.dto';
 
 const PORTALS = ['staff', 'brand', 'apiKey'] as const;
@@ -30,13 +31,33 @@ export class OrdersController {
     private readonly orders: OrdersService,
     private readonly bulk: OrdersBulkService,
     @InjectDb() private readonly db: Db,
+    private readonly idempotency: IdempotencyService,
   ) {}
 
   @Access({ actors: [...PORTALS], permissions: ['orders.create'] })
   @Post()
   @ApiOperation({ summary: 'Create an order (zone auto-detected from the address when zoneId is omitted)' })
-  create(@Body() dto: CreateOrderDto, @CurrentPrincipal() p: Principal) {
-    return this.orders.createFromDto(dto, p);
+  @ApiHeader({
+    name: IDEMPOTENCY_HEADER,
+    required: false,
+    description: `Any unique string per order (max 120 chars). Retrying with the same key and body returns the first order (response header ${IDEMPOTENCY_REPLAYED_HEADER}: true) instead of creating a second shipment.`,
+  })
+  async create(
+    @Body() dto: CreateOrderDto,
+    @CurrentPrincipal() p: Principal,
+    @Headers('idempotency-key') idempotencyKey?: string,
+    @Res({ passthrough: true }) res?: Response,
+  ) {
+    if (!idempotencyKey) return this.orders.createFromDto(dto, p);
+    const { result, replayed } = await this.idempotency.run(
+      this.orders.targetBrand(p, dto.brandId),
+      idempotencyKey,
+      dto,
+      () => this.orders.createFromDto(dto, p),
+      (orderId) => this.orders.detail(orderId, p),
+    );
+    if (replayed) res?.setHeader(IDEMPOTENCY_REPLAYED_HEADER, 'true');
+    return result;
   }
 
   @Access({ actors: [...PORTALS], permissions: ['orders.read'] })
