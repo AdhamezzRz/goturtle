@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Bell, KeyRound, Plug, RefreshCw, RotateCw, Search, Send, Webhook } from 'lucide-react';
+import { Ban, Bell, History, KeyRound, Plug, RefreshCw, RotateCw, Search, Send, Webhook } from 'lucide-react';
 import { toast } from 'sonner';
 import { DeliveryStatus, IntegrationProvider, NotificationChannel, NotificationStatus, WEBHOOK_EVENTS } from '@goturtle/shared';
 import { api, type Paginated } from '@/lib/api';
@@ -15,6 +15,12 @@ import { Code, FilterBar, FilterField, InfoRow, JsonBlock, Notice, RequirePermis
 import type { ApiKeyRow, Connection, WebhookEndpoint } from '../brands/types';
 import './i18n';
 import '../brands/i18n';
+import { ConnectionHealthCell, OpsStoreActivity } from '@/features/integrations/OpsStoreActivity';
+import type { ConnectionHealth } from '@/features/integrations/types';
+import { reasonText } from '@/features/integrations/catalog';
+
+/** The connections list also carries health and webhook state (see the integrations API). */
+type ConnectionRow = Connection & { health?: ConnectionHealth | null; lastEventAt?: string | null; webhooks?: { supported: boolean; registered: boolean } };
 
 type DeliveryRow = { id: string; event: string; status: string; attempts: number; nextAttemptAt: string; lastResponseCode: number | null; lastError: string | null; deliveredAt: string | null; createdAt: string };
 type DeliveryDetail = DeliveryRow & { endpointId: string; payload: unknown; lastResponseBody: string | null };
@@ -38,6 +44,7 @@ function Inner() {
     { value: 'webhooks', label: t('ops.int.tab.webhooks') },
     ...(can('audit.read') ? [{ value: 'notifications', label: t('ops.int.tab.notifications') }] : []),
     { value: 'connections', label: t('ops.int.tab.connections') },
+    { value: 'events', label: t('integ.ops.eventsTab') },
     { value: 'keys', label: t('ops.int.tab.keys') },
   ];
   return (
@@ -47,6 +54,7 @@ function Inner() {
       {s.tab === 'webhooks' && <Webhooks />}
       {s.tab === 'notifications' && <Notifications />}
       {s.tab === 'connections' && <Connections />}
+      {s.tab === 'events' && <OpsStoreActivity canReplay={can('integrations.manage')} />}
       {s.tab === 'keys' && <Keys />}
     </div>
   );
@@ -274,19 +282,28 @@ function Connections() {
   const en = useEnumLabel();
   const brands = useBrandOptions();
   const [f, setF] = useQueryState({ tab: 'connections', brandId: '', provider: '', status: '' });
-  const q = useQuery({ queryKey: ['int', 'connections', f], queryFn: () => api<Paginated<Connection>>('/integrations', { query: { brandId: f.brandId, provider: f.provider, status: f.status, pageSize: 100 } }) });
+  const q = useQuery({ queryKey: ['int', 'connections', f], queryFn: () => api<Paginated<ConnectionRow>>('/integrations', { query: { brandId: f.brandId, provider: f.provider, status: f.status, pageSize: 100 } }) });
   const test = useMutation({
-    mutationFn: (c: Connection) => api<{ ok?: boolean; message?: string }>(`/integrations/${c.id}/test`, { method: 'POST' }),
+    mutationFn: (c: ConnectionRow) => api<{ ok?: boolean; message?: string }>(`/integrations/${c.id}/test`, { method: 'POST' }),
     onSuccess: (r) => (r?.ok === false ? toast.error(r.message ?? t('error.generic')) : toast.success(r?.message ?? t('ops.int.c.tested'))),
     onError: (e) => toast.error(errorMessage(e)),
   });
-  const columns: Column<Connection>[] = [
+  const columns: Column<ConnectionRow>[] = [
     { key: 'brand', header: t('common.brand'), cell: (c) => <Link to={`/ops/brands/${c.brandId}?tab=integrations`} className="font-medium hover:underline" onClick={(e) => e.stopPropagation()}>{c.brandName}</Link> },
     { key: 'prov', header: t('ops.int.c.provider'), cell: (c) => <div><p className="text-sm font-medium">{en('IntegrationProvider', c.provider)}</p><p className="ltr text-start text-xs text-ink-500">{c.shopDomain ?? '—'}</p></div> },
     { key: 'status', header: t('common.status'), cell: (c) => <StateBadge value={c.status} /> },
+    { key: 'health', header: t('integ.ops.health'), cell: (c) => <ConnectionHealthCell health={c.health} lastEventAt={c.lastEventAt} webhooks={c.webhooks} /> },
     { key: 'sync', header: t('ops.int.c.lastSync'), cell: (c) => <span className="text-sm">{c.lastSyncAt ? ago(c.lastSyncAt) : t('ops.int.c.never')}</span>, hideBelow: 'md' },
-    { key: 'err', header: t('ops.int.n.error'), cell: (c) => <span className="line-clamp-2 max-w-xs text-xs text-ink-500">{c.lastError ?? '—'}</span>, hideBelow: 'lg' },
-    { key: 'act', header: '', align: 'end', cell: (c) => <Button size="xs" variant="outline" icon={<Plug className="h-3.5 w-3.5" />} loading={test.isPending && test.variables?.id === c.id} onClick={() => test.mutate(c)}>{t('ops.int.c.test')}</Button> },
+    { key: 'err', header: t('ops.int.n.error'), cell: (c) => <span className="line-clamp-2 max-w-[11rem] text-xs text-ink-500" title={c.lastError ?? undefined}>{c.lastError ? reasonText(t, c.lastError) : '—'}</span>, hideBelow: 'lg' },
+    {
+      key: 'act', header: '', align: 'end',
+      cell: (c) => (
+        <span className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+          <Link to={`/ops/integrations?tab=events&connectionId=${c.id}${c.health?.attention ? '&show=ATTENTION' : ''}`} title={t('integ.ops.viewLog')} aria-label={t('integ.ops.viewLog')} className="grid h-7 w-7 place-items-center rounded-md text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800"><History className="h-4 w-4" /></Link>
+          <Button size="xs" variant="outline" icon={<Plug className="h-3.5 w-3.5" />} loading={test.isPending && test.variables?.id === c.id} onClick={() => test.mutate(c)}>{t('ops.int.c.test')}</Button>
+        </span>
+      ),
+    },
   ];
   return (
     <>
@@ -307,8 +324,9 @@ function Connections() {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2"><span className="font-semibold">{c.brandName}</span><StateBadge value={c.status} /></div>
             <p className="text-sm">{en('IntegrationProvider', c.provider)} <span className="ltr text-xs text-ink-500">{c.shopDomain}</span></p>
-            {c.lastError && <p className="text-xs text-ink-500">{c.lastError}</p>}
-            {columns[5].cell(c)}
+            <ConnectionHealthCell health={c.health} lastEventAt={c.lastEventAt} />
+            {c.lastError && <p className="text-xs text-ink-500">{reasonText(t, c.lastError)}</p>}
+            {columns[columns.length - 1].cell(c)}
           </div>
         )}
       />

@@ -50,7 +50,7 @@ export function ManualWebhookSteps({ conn }: { conn: Connection }) {
     <div className="space-y-3">
       <CopyRow label={t('integ.wh.url')} value={conn.webhookUrl} />
       {withToken && <CopyRow label={t('integ.wh.urlWithToken')} value={withToken} secret />}
-      {(p.usesOurSecret || p.tokenInUrl) && (conn.inboundSecret ? <CopyRow label={t('integ.wh.secret')} value={conn.inboundSecret} secret /> : <Note tone="info">{t('integ.wh.secretOwnerOnly')}</Note>)}
+      {conn.inboundSecret ? p.usesOurSecret && <CopyRow label={t('integ.wh.secret')} value={conn.inboundSecret} secret /> : (p.usesOurSecret || p.tokenInUrl) && <Note tone="info">{t('integ.wh.secretOwnerOnly')}</Note>}
       <ol className="list-decimal space-y-2 ps-5 text-sm text-ink-700 dark:text-ink-200">
         {Array.from({ length: p.manualSteps }, (_, i) => <li key={i}>{t(`integ.manual.${p.provider}.${i + 1}`)}</li>)}
       </ol>

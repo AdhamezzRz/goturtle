@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { Lightbulb, Undo2 } from 'lucide-react'; // v1.2 customer
 import { BarChart3, Boxes, Code2, ArrowDownToLine, Package, PackageCheck, Warehouse, FileWarning, Headphones, LayoutDashboard, Link2, PackagePlus, PackageSearch, Settings, Upload, Users, Wallet } from 'lucide-react';
+import { Plug } from 'lucide-react'; // store integrations hub
 import { AppShell, type NavGroup } from '@/components/layout/AppShell';
 import { Button, PageLoader } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -25,6 +26,8 @@ const p = {
   TicketDetail: lazy(() => import('./pages/TicketDetailPage')),
   Team: lazy(() => import('./pages/TeamPage')),
   Developers: lazy(() => import('./pages/DevelopersPage')),
+  Integrations: lazy(() => import('@/features/integrations/IntegrationsHubPage')),
+  IntegrationDetail: lazy(() => import('@/features/integrations/ConnectionDetailPage')),
   Settings: lazy(() => import('./pages/SettingsPage')),
   Notifications: lazy(() => import('./pages/NotificationsPage')),
   Profile: lazy(() => import('./pages/ProfilePage')),
@@ -78,6 +81,7 @@ export default function BrandApp() {
       label: t('brand.nav.group.account'),
       items: [
         { to: '/brand/team', label: t('brand.nav.team'), icon: <Users />, permission: 'users.read' },
+        { to: '/brand/integrations', label: t('brand.nav.integrations'), icon: <Plug />, permission: 'integrations.manage' },
         { to: '/brand/developers', label: t('brand.nav.developers'), icon: <Code2 />, permission: 'integrations.manage' },
         { to: '/brand/settings', label: t('brand.nav.settings'), icon: <Settings /> },
       ],
@@ -119,6 +123,8 @@ export default function BrandApp() {
           <Route path="support/:id" element={<p.TicketDetail />} />
           <Route path="team" element={<p.Team />} />
           <Route path="developers" element={<p.Developers />} />
+          <Route path="integrations" element={<p.Integrations />} />
+          <Route path="integrations/connections/:id" element={<p.IntegrationDetail />} />
           <Route path="settings" element={<p.Settings />} />
           <Route path="notifications" element={<p.Notifications />} />
           <Route path="profile" element={<p.Profile />} />

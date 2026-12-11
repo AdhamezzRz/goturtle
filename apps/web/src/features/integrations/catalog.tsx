@@ -107,3 +107,30 @@ export const OUTCOME_TONE: Record<EventOutcome, BadgeTone> = {
 };
 
 export const OUTCOMES: EventOutcome[] = ['CREATED', 'SYNCED', 'DUPLICATE', 'SKIPPED', 'CANCELLED', 'PENDING', 'REJECTED', 'FAILED'];
+
+const EXACT_REASONS: Record<string, string> = {
+  'Connection is paused': 'paused',
+  'Automatic order creation is off': 'autoOff',
+  'This order was already imported': 'duplicate',
+  'Only cash-on-delivery orders are imported (import rules)': 'ruleCod',
+  'Only orders paid online are imported (import rules)': 'rulePrepaid',
+  'The online payment has not gone through yet (import rules)': 'ruleUnpaid',
+  'No shipment exists for this store order': 'noShipment',
+  'The shipment could not be cancelled at this stage (already picked up or finished)': 'tooLateToCancel',
+};
+
+/**
+ * The API writes log reasons in English. The common ones are shown in the
+ * reader's language; anything else is shown as written.
+ */
+export function reasonText(t: (key: string) => string, reason: string | null | undefined): string {
+  if (!reason) return '';
+  const lead = reason.match(/^(#?[^\s:]{1,40}): (?=[A-Z][A-Z_]+: )/);
+  const rest = lead ? reason.slice(lead[0].length) : reason;
+  const code = rest.match(/^([A-Z][A-Z_]+): /);
+  const key = code ? `integ.reason.${code[1]}` : EXACT_REASONS[rest] ? `integ.reason.${EXACT_REASONS[rest]}` : rest.startsWith('The webhook signature did not match') ? 'integ.reason.signature' : null;
+  if (!key) return reason;
+  const tr = t(key);
+  if (tr === key) return reason;
+  return lead ? `${lead[1]}: ${tr}` : tr;
+}

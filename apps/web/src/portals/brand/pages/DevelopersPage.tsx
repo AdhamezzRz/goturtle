@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle, BookOpen, CheckCircle2, Eye, History, KeyRound, Pause, Pencil, Play, Plug, Plus, RefreshCw, Send, ShoppingBag, Store, Trash2, Webhook, XCircle,
+  AlertTriangle, BookOpen, CheckCircle2, Eye, History, KeyRound, Pencil, Plug, Plus, RefreshCw, Send, Trash2, Webhook, XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, type Paginated } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { useQueryState } from '@/lib/hooks';
 import { ago, dateTime, num } from '@/lib/format';
@@ -13,19 +13,19 @@ import { errorMessage, useI18n } from '@/i18n';
 import {
   Badge, Button, Card, Checkbox, ConfirmDialog, DataTable, Drawer, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, Select, Skeleton, StateBadge, Switch, Tabs, type Column,
 } from '@/components/ui';
-import { CopyButton, SectionTitle, useLocations } from '../components/common';
+import { SectionTitle } from '../components/common';
 import { CodeBlock, LangTabs, SecretBox, snippets } from '../components/devtools';
-import type { ApiKey, Integration, WebhookDelivery, WebhookEndpoint } from '../components/types';
+import type { ApiKey, WebhookDelivery, WebhookEndpoint } from '../components/types';
 import './i18n';
-import { MarketplaceConnectors } from '@/features/intake/connectors/MarketplaceConnectors';
+import '@/features/integrations/i18n';
 import { KeyRotationCard } from '@/features/security/brand/KeyRotationCard'; // v1.2 security
 
-type Tab = 'keys' | 'webhooks' | 'stores' | 'marketplaces' | 'docs';
+type Tab = 'keys' | 'webhooks' | 'stores' | 'docs';
 
 export default function DevelopersPage() {
   const { t } = useI18n();
   const [f, setF] = useQueryState({ tab: 'keys' });
-  const tab = (['keys', 'webhooks', 'stores', 'marketplaces', 'docs'].includes(f.tab) ? f.tab : 'keys') as Tab;
+  const tab = (f.tab === 'marketplaces' ? 'stores' : ['keys', 'webhooks', 'stores', 'docs'].includes(f.tab) ? f.tab : 'keys') as Tab;
   return (
     <div>
       <PageHeader title={t('brand.nav.developers')} subtitle={t('brand.dev.subtitle')} />
@@ -37,14 +37,12 @@ export default function DevelopersPage() {
           { value: 'keys', label: t('brand.dev.tab.keys') },
           { value: 'webhooks', label: t('brand.dev.tab.webhooks') },
           { value: 'stores', label: t('brand.dev.tab.stores') },
-          { value: 'marketplaces', label: t('intake.mk.tab') },
           { value: 'docs', label: t('brand.dev.tab.docs') },
         ]}
       />
       {tab === 'keys' && <ApiKeys />}
       {tab === 'webhooks' && <Webhooks />}
-      {tab === 'stores' && <Stores />}
-      {tab === 'marketplaces' && <MarketplaceConnectors />}
+      {tab === 'stores' && <StoresMoved />}
       {tab === 'docs' && <QuickStart />}
     </div>
   );
@@ -394,198 +392,20 @@ function DeliveriesDrawer({ endpoint, onClose }: { endpoint: WebhookEndpoint | n
   );
 }
 
-// =================================================================== Store integrations
+// =================================================================== Store integrations (moved)
 
-const PROVIDERS = {
-  SHOPIFY: { label: 'Shopify', color: 'bg-[#95BF47]', icon: <ShoppingBag className="h-5 w-5" /> },
-  WOOCOMMERCE: { label: 'WooCommerce', color: 'bg-[#7F54B3]', icon: <Store className="h-5 w-5" /> },
-} as const;
-
-function Stores() {
+/** Store connections now live on the Integrations hub; old links to this tab land on this pointer. */
+function StoresMoved() {
   const { t } = useI18n();
-  const { me } = useAuth();
-  const qc = useQueryClient();
-  const isOwner = me?.role === 'BRAND_OWNER';
-  const q = useQuery({ queryKey: ['integrations'], queryFn: () => api<Paginated<Integration>>('/integrations', { query: { pageSize: 50 } }), select: (d) => ({ ...d, data: d.data.filter((c) => c.provider in PROVIDERS) }) });
-  const [connect, setConnect] = useState(false);
-  const [edit, setEdit] = useState<Integration | null>(null);
-  const [setup, setSetup] = useState<Integration | null>(null);
-  const [del, setDel] = useState<Integration | null>(null);
-  const [rotate, setRotate] = useState<Integration | null>(null);
-  const [testRes, setTestRes] = useState<{ ok: boolean; message: string } | null>(null);
-  const inv = () => qc.invalidateQueries({ queryKey: ['integrations'] });
-  const pause = useMutation({ mutationFn: (c: Integration) => api(`/integrations/${c.id}`, { method: 'PATCH', body: { status: c.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE' } }), onSuccess: inv, onError: (e) => toast.error(errorMessage(e)) });
-  const test = useMutation({ mutationFn: (c: Integration) => api<{ ok: boolean; message: string }>(`/integrations/${c.id}/test`, { method: 'POST' }), onSuccess: (r) => { setTestRes(r); inv(); }, onError: (e) => toast.error(errorMessage(e)) });
-  const remove = useMutation({ mutationFn: (c: Integration) => api(`/integrations/${c.id}`, { method: 'DELETE' }), onSuccess: () => { setDel(null); inv(); toast.success(t('brand.dev.storeRemoved')); }, onError: (e) => toast.error(errorMessage(e)) });
-  const rot = useMutation({
-    mutationFn: (c: Integration) => api<{ inboundSecret: string }>(`/integrations/${c.id}/rotate-secret`, { method: 'POST' }),
-    onSuccess: (r, c) => { setRotate(null); inv(); setSetup({ ...c, inboundSecret: r.inboundSecret }); },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
-  const openSetup = async (c: Integration) => {
-    try {
-      setSetup(await api<Integration>(`/integrations/${c.id}`));
-    } catch (e) {
-      toast.error(errorMessage(e));
-    }
-  };
-
   return (
-    <div className="space-y-4">
-      <Card>
-        <SectionTitle icon={<Plug />} title={t('brand.dev.storesTitle')} subtitle={t('brand.dev.storesHint')} actions={<Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setConnect(true)}>{t('brand.dev.connectStore')}</Button>} />
-      </Card>
-      {q.isLoading ? <Skeleton className="h-40 w-full" /> : q.isError ? <Card><ErrorState error={q.error} onRetry={() => q.refetch()} /></Card> : !q.data?.data.length ? (
-        <Card><EmptyState icon={<Store className="h-7 w-7" />} title={t('brand.dev.noStores')} description={t('brand.dev.noStoresHint')} action={<Button icon={<Plus className="h-4 w-4" />} onClick={() => setConnect(true)}>{t('brand.dev.connectStore')}</Button>} /></Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-          {q.data.data.map((c) => (
-            <Card key={c.id}>
-              <div className="flex items-start gap-3">
-                <span className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white', PROVIDERS[c.provider].color)}>{PROVIDERS[c.provider].icon}</span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-semibold text-ink-900 dark:text-white">{PROVIDERS[c.provider].label}</p>
-                    <StateBadge value={c.status} />
-                  </div>
-                  <p className="ltr truncate text-start font-mono text-sm text-ink-500">{c.shopDomain}</p>
-                </div>
-              </div>
-              {c.lastError && <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{c.lastError}</p>}
-              <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                <div><dt className="text-ink-400">{t('brand.dev.autoCreate')}</dt><dd className="font-medium">{c.settings.autoCreate ? t('common.yes') : t('common.no')}</dd></div>
-                <div><dt className="text-ink-400">{t('brand.new.service')}</dt><dd className="font-medium">{t(`brand.service.${c.settings.defaultServiceLevel}`)}</dd></div>
-                <div><dt className="text-ink-400">{t('brand.dev.lastSync')}</dt><dd className="font-medium">{c.lastSyncAt ? ago(c.lastSyncAt) : t('brand.common.never')}</dd></div>
-                <div><dt className="text-ink-400">{t('brand.dev.credentials')}</dt><dd className="font-medium">{Object.entries(c.credentialsSet).filter(([, v]) => v).map(([k]) => t(`brand.dev.cred.${k}`)).join('، ') || '—'}</dd></div>
-              </dl>
-              <div className="mt-3">
-                <p className="mb-1 text-xs text-ink-400">{t('brand.dev.webhookUrl')}</p>
-                <div className="flex items-center gap-1 rounded-lg bg-ink-50 px-2 py-1 dark:bg-ink-800/60" dir="ltr"><code className="min-w-0 flex-1 truncate font-mono text-xs">{c.webhookUrl}</code><CopyButton value={c.webhookUrl} size="xs" /></div>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2 border-t border-ink-100 pt-4 dark:border-ink-800">
-                <Button size="sm" variant="outline" icon={<CheckCircle2 className="h-3.5 w-3.5" />} loading={test.isPending && test.variables?.id === c.id} onClick={() => test.mutate(c)}>{t('brand.dev.testConnection')}</Button>
-                {isOwner && <Button size="sm" variant="outline" icon={<BookOpen className="h-3.5 w-3.5" />} onClick={() => openSetup(c)}>{t('brand.dev.setup')}</Button>}
-                <Button size="sm" variant="ghost" icon={c.status === 'ACTIVE' ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />} loading={pause.isPending && pause.variables?.id === c.id} onClick={() => pause.mutate(c)}>{c.status === 'ACTIVE' ? t('brand.dev.pause') : t('brand.dev.resume')}</Button>
-                <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEdit(c)}>{t('brand.dev.settings')}</Button>
-                <Button size="sm" variant="ghost" icon={<RefreshCw className="h-3.5 w-3.5" />} onClick={() => setRotate(c)}>{t('brand.dev.rotateSecret')}</Button>
-                <Button size="sm" variant="ghost" className="text-red-600" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setDel(c)}>{t('brand.dev.disconnect')}</Button>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-      <StoreModal open={connect || !!edit} conn={edit} onClose={() => { setConnect(false); setEdit(null); }} onCreated={(c) => setSetup(c)} />
-      <SetupModal conn={setup} onClose={() => setSetup(null)} />
-      <Modal open={!!testRes} onClose={() => setTestRes(null)} title={t('brand.dev.testResult')} footer={<Button onClick={() => setTestRes(null)}>{t('action.close')}</Button>}>
-        {testRes && (
-          <div className={cn('flex items-start gap-3 rounded-xl px-4 py-3 text-sm', testRes.ok ? 'bg-turtle-50 text-turtle-800 dark:bg-turtle-950 dark:text-turtle-200' : 'bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-200')}>
-            {testRes.ok ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" /> : <XCircle className="mt-0.5 h-5 w-5 shrink-0" />}
-            <p>{testRes.message}</p>
-          </div>
-        )}
-      </Modal>
-      <ConfirmDialog open={!!rotate} onClose={() => setRotate(null)} onConfirm={() => rotate && rot.mutate(rotate)} loading={rot.isPending} danger title={t('brand.dev.rotateTitle')} description={t('brand.dev.rotateStoreBody')} confirmLabel={t('brand.dev.rotateSecret')} />
-      <ConfirmDialog open={!!del} onClose={() => setDel(null)} onConfirm={() => del && remove.mutate(del)} loading={remove.isPending} danger title={t('brand.dev.disconnectTitle', { shop: del?.shopDomain ?? '' })} description={t('brand.dev.disconnectBody')} confirmLabel={t('brand.dev.disconnect')} />
-    </div>
-  );
-}
-
-function StoreModal({ open, conn, onClose, onCreated }: { open: boolean; conn: Integration | null; onClose: () => void; onCreated: (c: Integration) => void }) {
-  const { t } = useI18n();
-  const qc = useQueryClient();
-  const locations = useLocations();
-  const blank = { provider: 'SHOPIFY' as 'SHOPIFY' | 'WOOCOMMERCE', shopDomain: '', accessToken: '', webhookSecret: '', consumerKey: '', consumerSecret: '', autoCreate: true, defaultServiceLevel: 'STANDARD', codGateways: 'Cash on Delivery (COD), cod', defaultWeight: '1', pickupLocationId: '' };
-  const [f, setF] = useState(blank);
-  const [touched, setTouched] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    setTouched(false);
-    setF(conn ? { ...blank, provider: conn.provider, shopDomain: conn.shopDomain, autoCreate: conn.settings.autoCreate, defaultServiceLevel: conn.settings.defaultServiceLevel, codGateways: conn.settings.codGateways.join(', '), defaultWeight: String(conn.settings.defaultWeightGrams / 1000), pickupLocationId: conn.settings.pickupLocationId ?? '' } : blank);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, conn]);
-  const domainOk = f.provider === 'SHOPIFY' ? /^[a-z0-9-]+\.myshopify\.com$/i.test(f.shopDomain.trim()) : /^[^\s/]+\.[^\s]+$/.test(f.shopDomain.trim().replace(/^https?:\/\//, ''));
-  const m = useMutation({
-    mutationFn: () => {
-      const credentials = Object.fromEntries(Object.entries({ accessToken: f.accessToken, webhookSecret: f.webhookSecret, consumerKey: f.consumerKey, consumerSecret: f.consumerSecret }).filter(([, v]) => v.trim()));
-      const settings = {
-        autoCreate: f.autoCreate,
-        defaultServiceLevel: f.defaultServiceLevel,
-        codGateways: f.codGateways.split(',').map((s) => s.trim()).filter(Boolean),
-        defaultWeightGrams: Math.max(1, Math.round(Number(f.defaultWeight) * 1000) || 1000),
-        pickupLocationId: f.pickupLocationId || null,
-      };
-      const shopDomain = f.shopDomain.trim().replace(/^https?:\/\//, '').replace(/\/$/, '');
-      return conn
-        ? api<Integration>(`/integrations/${conn.id}`, { method: 'PATCH', body: { shopDomain, settings, ...(Object.keys(credentials).length ? { credentials } : {}) } })
-        : api<Integration>('/integrations', { method: 'POST', body: { provider: f.provider, shopDomain, credentials, settings } });
-    },
-    onSuccess: (c) => {
-      qc.invalidateQueries({ queryKey: ['integrations'] });
-      onClose();
-      if (!conn) onCreated(c);
-      else toast.success(t('brand.common.saved'));
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
-  const shopify = f.provider === 'SHOPIFY';
-  return (
-    <Modal open={open} onClose={onClose} size="lg" title={conn ? t('brand.dev.storeSettings') : t('brand.dev.connectStore')} footer={<><Button variant="outline" onClick={onClose}>{t('action.cancel')}</Button><Button loading={m.isPending} onClick={() => { setTouched(true); if (domainOk) m.mutate(); }}>{conn ? t('action.save') : t('brand.dev.connect')}</Button></>}>
-      <div className="space-y-4">
-        {!conn && (
-          <div className="grid grid-cols-2 gap-3" role="radiogroup">
-            {(Object.keys(PROVIDERS) as Array<keyof typeof PROVIDERS>).map((p) => (
-              <button key={p} type="button" role="radio" aria-checked={f.provider === p} onClick={() => setF({ ...f, provider: p })} className={cn('flex items-center gap-3 rounded-2xl border-2 p-3 text-start transition', f.provider === p ? 'border-turtle-500 bg-turtle-50/60 dark:bg-turtle-950/40' : 'border-ink-100 dark:border-ink-800')}>
-                <span className={cn('grid h-9 w-9 place-items-center rounded-lg text-white', PROVIDERS[p].color)}>{PROVIDERS[p].icon}</span>
-                <span className="font-semibold">{PROVIDERS[p].label}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        <Field label={t('brand.dev.shopDomain')} required error={touched && !domainOk ? (shopify ? t('brand.dev.errShopify') : t('brand.dev.errDomain')) : undefined}>
-          {(id) => <Input id={id} dir="ltr" className="font-mono" value={f.shopDomain} onChange={(e) => setF({ ...f, shopDomain: e.target.value })} placeholder={shopify ? 'your-store.myshopify.com' : 'shop.example.com'} />}
-        </Field>
-        <fieldset className="space-y-3 rounded-xl border border-ink-100 p-3 dark:border-ink-800">
-          <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-500">{t('brand.dev.credentials')} {conn && <span className="normal-case">· {t('brand.dev.credKeep')}</span>}</legend>
-          {shopify ? (
-            <>
-              <Field label={t('brand.dev.cred.accessToken')} hint={t('brand.dev.cred.accessTokenHint')}>{(id) => <Input id={id} dir="ltr" type="password" autoComplete="off" className="font-mono" value={f.accessToken} onChange={(e) => setF({ ...f, accessToken: e.target.value })} placeholder={conn?.credentialsSet.accessToken ? '••••••••' : 'shpat_…'} />}</Field>
-              <Field label={t('brand.dev.cred.webhookSecret')} hint={t('brand.dev.cred.webhookSecretHint')}>{(id) => <Input id={id} dir="ltr" type="password" autoComplete="off" className="font-mono" value={f.webhookSecret} onChange={(e) => setF({ ...f, webhookSecret: e.target.value })} placeholder={conn?.credentialsSet.webhookSecret ? '••••••••' : ''} />}</Field>
-            </>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t('brand.dev.cred.consumerKey')}>{(id) => <Input id={id} dir="ltr" type="password" autoComplete="off" className="font-mono" value={f.consumerKey} onChange={(e) => setF({ ...f, consumerKey: e.target.value })} placeholder={conn?.credentialsSet.consumerKey ? '••••••••' : 'ck_…'} />}</Field>
-              <Field label={t('brand.dev.cred.consumerSecret')}>{(id) => <Input id={id} dir="ltr" type="password" autoComplete="off" className="font-mono" value={f.consumerSecret} onChange={(e) => setF({ ...f, consumerSecret: e.target.value })} placeholder={conn?.credentialsSet.consumerSecret ? '••••••••' : 'cs_…'} />}</Field>
-            </div>
-          )}
-        </fieldset>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('brand.new.service')}>{(id) => <Select id={id} value={f.defaultServiceLevel} onChange={(e) => setF({ ...f, defaultServiceLevel: e.target.value })} options={['STANDARD', 'SAME_DAY', 'EXPRESS', 'SCHEDULED'].map((s) => ({ value: s, label: t(`brand.service.${s}`) }))} />}</Field>
-          <Field label={t('brand.dev.defaultWeight')}>{(id) => <Input id={id} type="number" min={0.1} step={0.1} value={f.defaultWeight} onChange={(e) => setF({ ...f, defaultWeight: e.target.value })} trailing={<span className="text-xs">{t('brand.new.kg')}</span>} />}</Field>
-          <Field label={t('brand.pickups.location')}>{(id) => <Select id={id} value={f.pickupLocationId} onChange={(e) => setF({ ...f, pickupLocationId: e.target.value })} placeholder={t('brand.bulk.defaultLocation')} options={(locations.data ?? []).filter((l) => l.isActive).map((l) => ({ value: l.id, label: l.name }))} />}</Field>
-          <Field label={t('brand.dev.codGateways')} hint={t('brand.dev.codGatewaysHint')}>{(id) => <Input id={id} dir="ltr" value={f.codGateways} onChange={(e) => setF({ ...f, codGateways: e.target.value })} />}</Field>
-        </div>
-        <Switch checked={f.autoCreate} onChange={(v) => setF({ ...f, autoCreate: v })} label={t('brand.dev.autoCreateHint')} />
-      </div>
-    </Modal>
-  );
-}
-
-function SetupModal({ conn, onClose }: { conn: Integration | null; onClose: () => void }) {
-  const { t } = useI18n();
-  const shopify = conn?.provider === 'SHOPIFY';
-  return (
-    <Modal open={!!conn} onClose={onClose} size="lg" title={t('brand.dev.setupTitle', { p: conn ? PROVIDERS[conn.provider].label : '' })} footer={<Button onClick={onClose}>{t('brand.team.savedIt')}</Button>}>
-      {conn && (
-        <div className="space-y-4">
-          <SecretBox value={conn.webhookUrl} label={t('brand.dev.webhookUrl')} />
-          {conn.inboundSecret && <SecretBox value={conn.inboundSecret} label={t('brand.dev.inboundSecret')} />}
-          <ol className="list-decimal space-y-2 ps-5 text-sm text-ink-700 dark:text-ink-200">
-            {(shopify ? ['s1', 's2', 's3', 's4'] : ['w1', 'w2', 'w3', 'w4']).map((k) => <li key={k}>{t(`brand.dev.steps.${k}`)}</li>)}
-          </ol>
-          <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{t('brand.dev.secretPrivate')}</p>
-        </div>
-      )}
-    </Modal>
+    <Card>
+      <EmptyState
+        icon={<Plug className="h-7 w-7" />}
+        title={t('integ.moved.title')}
+        description={t('integ.moved.body')}
+        action={<Link to="/brand/integrations"><Button icon={<Plug className="h-4 w-4" />}>{t('integ.moved.open')}</Button></Link>}
+      />
+    </Card>
   );
 }
 

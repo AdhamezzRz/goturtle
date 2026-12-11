@@ -8,7 +8,7 @@ import { useQueryState } from '@/lib/hooks';
 import { ago, num } from '@/lib/format';
 import { useI18n } from '@/i18n';
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Skeleton, StateBadge } from '@/components/ui';
-import { PLATFORMS, PLATFORM_ORDER, PlatformLogo, isStoreProvider, platformLabel } from './catalog';
+import { PLATFORMS, PLATFORM_ORDER, PlatformLogo, isStoreProvider, platformLabel, reasonText } from './catalog';
 import { ConnectWizard } from './ConnectWizard';
 import type { Connection, StoreProvider } from './types';
 import './i18n';
@@ -73,7 +73,7 @@ export default function IntegrationsHubPage() {
                     </div>
                     {c.lastError && (
                       <p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span dir="auto" className="line-clamp-2 min-w-0 break-words">{c.lastError}</span>
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span dir="auto" className="line-clamp-2 min-w-0 break-words">{reasonText(t, c.lastError)}</span>
                       </p>
                     )}
                     <dl className="mt-4 grid grid-cols-3 gap-3 text-xs">
@@ -134,7 +134,7 @@ export default function IntegrationsHubPage() {
 
       <section>
         <SectionHeading title={t('integ.hub.others')} subtitle={t('integ.hub.othersHint')} />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
           {others.map((o) => (
             <Link key={o.key} to={o.to} className={cn('group flex h-full items-start gap-3 rounded-2xl border border-dashed border-ink-200 bg-white p-4 transition hover:border-turtle-400 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-turtle-500 dark:border-ink-700 dark:bg-ink-900')}>
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-200">{o.icon}</span>

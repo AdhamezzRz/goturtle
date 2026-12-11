@@ -12,7 +12,7 @@ import { ago, num } from '@/lib/format';
 import { errorMessage, useI18n } from '@/i18n';
 import { Badge, Button, Card, ConfirmDialog, ErrorState, Field, Input, Modal, PageLoader, Select, StateBadge, Switch, Tabs } from '@/components/ui';
 import { SectionTitle, useLocations } from '@/portals/brand/components/common';
-import { PLATFORMS, PlatformLogo, cleanDomain, isStoreProvider, platformLabel, type CredKey } from './catalog';
+import { PLATFORMS, PlatformLogo, cleanDomain, isStoreProvider, platformLabel, reasonText, type CredKey } from './catalog';
 import { EventLog } from './EventLog';
 import { CopyRow, Note, WebhookSetup } from './WebhookSetup';
 import { SYNC_EVENTS, type Connection, type ImportRules, type ImportSummary, type IntegrationsMeta, type ProviderMeta, type SyncBack, type SyncEvent } from './types';
@@ -97,13 +97,15 @@ export default function ConnectionDetailPage() {
 
       {c.status === 'PAUSED' && <Note tone="warn">{t('integ.detail.pausedNote')}</Note>}
       {c.lastError && (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">{t('integ.detail.lastProblem')}</p>
-            <p dir="auto" className="break-words">{c.lastError}</p>
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200 sm:flex-row sm:items-start">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{t('integ.detail.lastProblem')}</p>
+              <p dir="auto" className="break-words">{reasonText(t, c.lastError)}</p>
+            </div>
           </div>
-          {!!h?.attention && <Button size="sm" variant="outline" onClick={() => setF({ tab: 'activity', show: 'ATTENTION' })}>{t('integ.detail.seeProblems')}</Button>}
+          {!!h?.attention && <Button size="sm" variant="outline" className="shrink-0 self-start" onClick={() => setF({ tab: 'activity', show: 'ATTENTION' })}>{t('integ.detail.seeProblems')}</Button>}
         </div>
       )}
 
@@ -356,7 +358,7 @@ function RulesCard({ conn, pm, onSaved }: { conn: Connection; pm: ProviderMeta |
             })}
           </div>
           <div className="mt-2 flex gap-2">
-            <Input aria-label={t('integ.rules.addStatus')} dir="ltr" className="font-mono" value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } }} placeholder={t('integ.rules.addStatus')} />
+            <Input aria-label={t('integ.rules.addStatus')} dir="auto" value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } }} placeholder={t('integ.rules.addStatus')} />
             <Button variant="outline" onClick={addCustom} disabled={!custom.trim()}>{t('action.add')}</Button>
           </div>
         </div>

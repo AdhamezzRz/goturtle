@@ -103,7 +103,8 @@ export interface IntegrationEvent {
   httpStatus: number | null;
   createdAt: string;
   updatedAt: string;
-  payload?: string | null;
+  /** Only on the single-event endpoint: the stored payload (parsed JSON, secrets redacted). */
+  payload?: unknown;
   provider?: string;
   shopDomain?: string;
   brandName?: string;

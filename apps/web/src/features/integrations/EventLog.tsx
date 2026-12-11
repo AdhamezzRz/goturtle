@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownToLine, ArrowUpFromLine, History, RotateCcw, Search } from 'lucide-react';
@@ -9,7 +9,7 @@ import { useDebounced } from '@/lib/hooks';
 import { ago, dateTime, num } from '@/lib/format';
 import { errorMessage, useI18n } from '@/i18n';
 import { Badge, Button, Card, DataTable, DescriptionList, Drawer, EmptyState, Input, Pagination, Select, Skeleton, type Column } from '@/components/ui';
-import { OUTCOMES, OUTCOME_TONE, PlatformLogo, platformLabel } from './catalog';
+import { OUTCOMES, OUTCOME_TONE, PlatformLogo, platformLabel, reasonText } from './catalog';
 import type { IntegrationEvent, ReplayResult } from './types';
 import './i18n';
 
@@ -35,7 +35,7 @@ export function eventTitle(t: T, e: IntegrationEvent): string {
 
 export function OutcomeBadge({ e }: { e: Pick<IntegrationEvent, 'outcome' | 'resolvedAt'> }) {
   const { t } = useI18n();
-  const settled = !!e.resolvedAt && (e.outcome === 'REJECTED' || e.outcome === 'FAILED');
+  const settled = !!e.resolvedAt && (e.outcome === 'REJECTED' || e.outcome === 'FAILED' || e.outcome === 'SKIPPED');
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
       <Badge tone={settled ? 'neutral' : OUTCOME_TONE[e.outcome] ?? 'neutral'} dot>{t(`integ.outcome.${e.outcome}`)}</Badge>
@@ -107,7 +107,7 @@ export function EventLog({ connectionId, brandId, provider, portal, canReplay, c
       qc.invalidateQueries({ queryKey: ['integrations'] });
       qc.invalidateQueries({ queryKey: ['integration'] });
       if (r.result.ok) toast.success(t('integ.log.replayOk'));
-      else toast.error(r.result.reason || t('integ.log.replayFailed'));
+      else toast.error(reasonText(t, r.result.reason) || t('integ.log.replayFailed'));
       if (r.event) setOpen((cur) => (cur && cur.id === r.event!.id ? { ...cur, ...r.event! } : cur));
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -146,7 +146,7 @@ export function EventLog({ connectionId, brandId, provider, portal, canReplay, c
   const columns: Column<IntegrationEvent>[] = [
     { key: 'what', header: t('integ.log.col.what'), cell: what },
     { key: 'outcome', header: t('integ.log.col.outcome'), cell: (e) => <OutcomeBadge e={e} /> },
-    { key: 'reason', header: t('integ.log.col.reason'), hideBelow: 'lg', cell: (e) => <p dir="auto" className="line-clamp-2 max-w-md text-sm text-ink-600 dark:text-ink-300">{e.reason || '—'}</p> },
+    { key: 'reason', header: t('integ.log.col.reason'), hideBelow: 'lg', cell: (e) => <p dir="auto" className="line-clamp-2 max-w-md text-sm text-ink-600 dark:text-ink-300">{reasonText(t, e.reason) || '—'}</p> },
     { key: 'when', header: t('integ.log.col.when'), cell: (e) => <span className="whitespace-nowrap text-sm text-ink-500" title={dateTime(e.createdAt)}>{ago(e.createdAt)}</span> },
     { key: 'act', header: '', align: 'end', cell: (e) => retryButton(e) },
   ];
@@ -161,7 +161,7 @@ export function EventLog({ connectionId, brandId, provider, portal, canReplay, c
         <OutcomeBadge e={e} />
         {retryButton(e)}
       </div>
-      {e.reason && <p dir="auto" className="line-clamp-3 text-xs text-ink-600 dark:text-ink-300">{e.reason}</p>}
+      {e.reason && <p dir="auto" className="line-clamp-3 text-xs text-ink-600 dark:text-ink-300">{reasonText(t, e.reason)}</p>}
     </div>
   );
 
@@ -202,7 +202,7 @@ export function EventLog({ connectionId, brandId, provider, portal, canReplay, c
   );
 }
 
-function EventDrawer({ event, portal, onClose, action }: { event: IntegrationEvent | null; portal: 'brand' | 'ops'; onClose: () => void; action: React.ReactNode }) {
+function EventDrawer({ event, portal, onClose, action }: { event: IntegrationEvent | null; portal: 'brand' | 'ops'; onClose: () => void; action: ReactNode }) {
   const { t } = useI18n();
   const full = useQuery({
     queryKey: ['integration-event', event?.id, event?.updatedAt],
@@ -211,11 +211,12 @@ function EventDrawer({ event, portal, onClose, action }: { event: IntegrationEve
   });
   const e = event ? { ...event, ...(full.data ?? {}) } : null;
   let pretty: string | null = null;
-  if (e?.payload) {
+  if (e?.payload !== undefined && e.payload !== null && e.payload !== '') {
+    // The API returns the stored payload parsed; older rows may hold plain text.
     try {
-      pretty = JSON.stringify(JSON.parse(e.payload), null, 2);
+      pretty = JSON.stringify(typeof e.payload === 'string' ? JSON.parse(e.payload) : e.payload, null, 2);
     } catch {
-      pretty = e.payload;
+      pretty = String(e.payload);
     }
   }
   return (
@@ -229,8 +230,9 @@ function EventDrawer({ event, portal, onClose, action }: { event: IntegrationEve
             <Badge tone="neutral">{t(`integ.origin.${e.origin}`)}</Badge>
           </div>
           {e.reason && (
-            <p dir="auto" className={cn('rounded-xl px-3 py-2 text-sm', e.outcome === 'REJECTED' || e.outcome === 'FAILED' ? 'bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-200' : 'bg-ink-50 text-ink-700 dark:bg-ink-800/60 dark:text-ink-200')}>{e.reason}</p>
+            <p dir="auto" className={cn('rounded-xl px-3 py-2 text-sm', e.outcome === 'REJECTED' || e.outcome === 'FAILED' ? 'bg-red-50 text-red-800 dark:bg-red-950/60 dark:text-red-200' : 'bg-ink-50 text-ink-700 dark:bg-ink-800/60 dark:text-ink-200')}>{reasonText(t, e.reason)}</p>
           )}
+          {e.reason && reasonText(t, e.reason) !== e.reason && <p className="-mt-3 text-xs text-ink-400">{t('integ.log.original')}: <span dir="ltr" className="font-mono">{e.reason}</span></p>}
           <DescriptionList
             items={[
               { label: t('integ.log.col.when'), value: dateTime(e.createdAt) },
@@ -254,7 +256,7 @@ function EventDrawer({ event, portal, onClose, action }: { event: IntegrationEve
             {full.isLoading ? <Skeleton className="h-24 w-full" /> : pretty ? (
               <pre dir="ltr" className="max-h-96 overflow-auto rounded-xl bg-ink-900 p-3 text-start font-mono text-xs leading-relaxed text-ink-100">{pretty}</pre>
             ) : (
-              <p className="rounded-xl bg-ink-50 px-3 py-2 text-sm text-ink-500 dark:bg-ink-800/60">{t('integ.log.noPayload')}</p>
+              <p className="rounded-xl bg-ink-50 px-3 py-2 text-sm text-ink-500 dark:bg-ink-800/60">{e.kind === 'signature' ? t('integ.log.noPayloadSignature') : t('integ.log.noPayload')}</p>
             )}
             {pretty && <p className="mt-1.5 text-xs text-ink-400">{t('integ.log.payloadNote')}</p>}
           </div>
