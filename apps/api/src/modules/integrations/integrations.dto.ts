@@ -142,8 +142,7 @@ export class IntegrationEventsQueryDto extends PageQuery {
   @ApiPropertyOptional({ description: 'Only rejected / failed events nobody has dealt with yet' })
   @IsOptional() @Transform(({ value }) => value === true || value === 'true' || value === '1') @IsBoolean() attention?: boolean;
 
-  @ApiPropertyOptional({ description: 'Store order number, store order id, tracking number or text in the reason' })
-  @IsOptional() @IsString() @MaxLength(100) q?: string;
+  // `q` (from PageQuery) searches the store order number, store order id, tracking number and reason.
 
   @ApiPropertyOptional({ description: 'ISO date-time' })
   @IsOptional() @IsISO8601() from?: string;

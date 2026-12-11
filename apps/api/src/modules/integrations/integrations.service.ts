@@ -193,12 +193,14 @@ export class IntegrationsService {
     }
     if (dto.credentials !== undefined) {
       const current = this.clients.credentials(before);
-      const merged = cleanCredentials({ ...current, ...dto.credentials });
+      // Only the fields that were sent: the DTO instance carries every other field as `undefined`, which must not wipe stored values.
+      const sent = Object.fromEntries(Object.entries(dto.credentials).filter(([, v]) => v !== undefined)) as ConnectorCredentials;
+      const merged = cleanCredentials({ ...current, ...sent });
       // A cached Shopify token belongs to the app credentials it was issued for.
       if (merged.clientId !== current.clientId || merged.clientSecret !== current.clientSecret) {
         delete merged.accessTokenExpiresAt;
-        if (current.accessTokenExpiresAt && dto.credentials.accessToken === undefined) delete merged.accessToken;
-      } else if (dto.credentials.accessToken !== undefined) {
+        if (current.accessTokenExpiresAt && sent.accessToken === undefined) delete merged.accessToken;
+      } else if (sent.accessToken !== undefined) {
         delete merged.accessTokenExpiresAt;
       }
       patch.credentials = Object.keys(merged).length ? encryptJson(merged) : null;
@@ -347,7 +349,8 @@ export class IntegrationsService {
       if (!handler) return { ok: false, action: 'ignored', reason: `Events of ${c.provider} connections cannot be processed here` };
       return handler(c, stored, { origin: ctx.origin, replayOfId: ctx.replayOfId });
     }
-    const manual = ctx.origin === 'REPLAY';
+    // Someone asked for this event explicitly (replay, import now): a pause or "automatic creation off" does not apply.
+    const manual = ctx.origin === 'REPLAY' || ctx.origin === 'IMPORT';
     const base = { connection: c, direction: 'INBOUND' as const, topic: ev.topic || null, origin: ctx.origin, externalId: ev.externalId || null, reference: ev.reference, replayOfId: ctx.replayOfId };
     const payload = stored as unknown as Record<string, unknown>;
     if (ev.kind === 'ignore') {
