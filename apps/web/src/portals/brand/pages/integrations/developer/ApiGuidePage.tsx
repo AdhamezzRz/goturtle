@@ -192,11 +192,15 @@ export default function ApiGuidePage() {
               <ul className="mt-4 divide-y divide-ink-100 dark:divide-ink-800">
                 {ref.data.errors.codes.map((c) => (
                   <li key={c.code} className="grid grid-cols-1 gap-1.5 py-3 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] sm:items-start sm:gap-4">
-                    <p className="flex flex-wrap items-center gap-2" dir="ltr">
-                      <code className="break-all font-mono text-xs font-semibold text-ink-900 dark:text-white">{c.code}</code>
-                      <Badge className="font-mono">{c.status}</Badge>
+                    <p className="flex flex-wrap items-center gap-2">
+                      {c.code.startsWith('(none)') ? (
+                        <span className="text-xs font-semibold text-ink-500">{t('brand.int.api.noCode')}</span>
+                      ) : (
+                        <code className="ltr break-all font-mono text-xs font-semibold text-ink-900 dark:text-white">{c.code}</code>
+                      )}
+                      <Badge className="ltr font-mono">HTTP {c.status}</Badge>
                     </p>
-                    <p className="text-sm text-ink-700 dark:text-ink-200">{c.meaning[locale]}</p>
+                    <p className="text-sm text-ink-700 dark:text-ink-200"><Rich text={c.meaning[locale]} /></p>
                     <p><Badge tone={ACTION_TONE[c.action]}>{t(`brand.int.api.action.${c.action}`)}</Badge></p>
                   </li>
                 ))}
@@ -240,6 +244,21 @@ export default function ApiGuidePage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+/** Text with `field names` in backticks: those parts are shown as code, left-to-right. */
+function Rich({ text }: { text: string }) {
+  return (
+    <>
+      {text.split('`').map((part, i) =>
+        i % 2 === 1 ? (
+          <code key={i} className="ltr rounded bg-ink-100 px-1 py-0.5 font-mono text-[0.8em] text-ink-800 dark:bg-ink-800 dark:text-ink-100">{part}</code>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
   );
 }
 

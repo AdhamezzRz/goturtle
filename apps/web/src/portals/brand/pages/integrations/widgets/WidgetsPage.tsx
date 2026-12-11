@@ -89,6 +89,7 @@ function KeysCard({ keys, limit, loading, error, onRetry }: { keys?: Publishable
   });
   const activeCount = (keys ?? []).filter((k) => k.active).length;
   const full = limit != null && activeCount >= limit;
+  const hasKeys = !!keys && keys.length > 0;
   const add = (
     <Button size="sm" icon={<Plus className="h-4 w-4" />} disabled={full} onClick={() => setEditing('new')}>
       {t('brand.int.wd.newKey')}
@@ -96,7 +97,9 @@ function KeysCard({ keys, limit, loading, error, onRetry }: { keys?: Publishable
   );
   return (
     <Card>
-      <SectionTitle icon={<KeyRound />} title={t('brand.int.wd.keys')} subtitle={t('brand.int.wd.keysHint')} actions={add} />
+      {/* On a phone the button goes under the text: beside it, the explanation is squeezed into a few words per line. */}
+      <SectionTitle icon={<KeyRound />} title={t('brand.int.wd.keys')} subtitle={t('brand.int.wd.keysHint')} actions={<span className="hidden sm:inline-flex">{add}</span>} />
+      {hasKeys && <div className="mb-4 sm:hidden">{add}</div>}
       {loading ? (
         <Skeleton className="h-20 w-full" />
       ) : error ? (

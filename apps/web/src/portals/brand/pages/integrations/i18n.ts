@@ -150,6 +150,7 @@ registerDictionary({
   'brand.int.api.errors': { en: 'Errors', ar: 'الأخطاء' },
   'brand.int.api.errorsHint': { en: 'Every error has the same shape. Decide what to do from “code”, not from the message.', ar: 'كل خطأ له نفس الشكل. حدّد هتعمل إيه من «code» مش من الرسالة.' },
   'brand.int.api.code': { en: 'Code', ar: 'الكود' },
+  'brand.int.api.noCode': { en: 'No code', ar: 'من غير كود' },
   'brand.int.api.meaning': { en: 'Meaning', ar: 'المعنى' },
   'brand.int.api.do': { en: 'What to do', ar: 'تعمل إيه' },
   'brand.int.api.action.fix': { en: 'Fix the request', ar: 'صلّح الطلب' },

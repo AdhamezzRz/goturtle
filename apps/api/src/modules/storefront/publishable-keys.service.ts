@@ -120,7 +120,8 @@ export class PublishableKeysService {
     if (!row || row.revokedAt) throw new DomainError('PUBLISHABLE_KEY_INVALID', 'Unknown or revoked publishable key', HttpStatus.UNAUTHORIZED);
     if (row.brandStatus !== 'ACTIVE') throw new DomainError('BRAND_INACTIVE', 'This store is not active on GoTurtle', HttpStatus.FORBIDDEN);
 
-    const origin = requestOrigin(req);
+    // Browsers leave out Origin on same-origin GETs (the portal's own preview): Sec-Fetch-Site says so instead.
+    const origin = requestOrigin(req) ?? (req.get('sec-fetch-site') === 'same-origin' ? ownOrigin(req) : null);
     if (!origin) {
       throw new DomainError('ORIGIN_REQUIRED', 'Publishable keys only work from a web page (the request carried no Origin or Referer)', HttpStatus.FORBIDDEN);
     }

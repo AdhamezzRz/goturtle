@@ -23,6 +23,7 @@
  *
  * Theme with CSS variables on the container (or any ancestor):
  *   --gt-accent --gt-accent-text --gt-bg --gt-text --gt-muted --gt-border --gt-radius --gt-font
+ * The widget uses your page's font unless --gt-font is set; nothing else is inherited from the page.
  *
  * Events on the container (bubbling): goturtle:track, goturtle:quote — detail holds the API answer.
  */
@@ -121,7 +122,7 @@
       feePrompt: 'Choose an area to see the delivery fee.',
       fee: 'Delivery fee',
       vat: 'Price includes VAT',
-      codFee: 'includes the cash-on-delivery fee of',
+      codFee: 'Includes the cash-on-delivery fee of',
       within24: 'Delivery within 24 hours',
       withinDays: function (n) {
         return 'Delivery within ' + n + ' days';
@@ -146,7 +147,7 @@
     '--_muted:var(--gt-muted,#b1b8c8);--_border:var(--gt-border,#40485d);--_soft:var(--gt-soft,#2a3144);',
     '--_danger:#fda29b;--_danger-bg:#3b1512;--_warn:#fcc94d;--_warn-bg:#3a2a08;--_ok:#6ce9a6;--_ok-bg:#0c2f20;--_info:#a8c7fa;--_info-bg:#14263f}',
     '*,*::before,*::after{box-sizing:border-box}',
-    '.card{font-family:var(--gt-font,inherit);font-size:16px;line-height:1.5;color:var(--_text);background:var(--_bg);border:1px solid var(--_border);border-radius:var(--_radius);padding:20px;text-align:start;container-type:inline-size}',
+    '.card{font-family:var(--gt-font,inherit);font-size:16px;font-weight:400;font-style:normal;line-height:1.5;letter-spacing:normal;word-spacing:normal;text-transform:none;text-indent:0;text-shadow:none;white-space:normal;color:var(--_text);background:var(--_bg);border:1px solid var(--_border);border-radius:var(--_radius);padding:20px;text-align:start;container-type:inline-size}',
     'h2{font-size:1.125rem;line-height:1.3;margin:0 0 14px;font-weight:700;color:var(--_text)}',
     'label{display:block;font-size:.875rem;font-weight:600;margin:0 0 6px}',
     '.row{display:flex;gap:8px;flex-wrap:wrap}',
@@ -262,7 +263,9 @@
   }
 
   function request(path) {
-    return fetch(API + '/api/v1' + path, { method: 'GET', credentials: 'omit', mode: 'cors', headers: { Accept: 'application/json' } }).then(
+    // referrerPolicy "origin": the API checks which website is asking; send the site address (never the page path),
+    // even when the page itself runs with "no-referrer".
+    return fetch(API + '/api/v1' + path, { method: 'GET', credentials: 'omit', mode: 'cors', referrerPolicy: 'origin', headers: { Accept: 'application/json' } }).then(
       function (response) {
         return response
           .json()

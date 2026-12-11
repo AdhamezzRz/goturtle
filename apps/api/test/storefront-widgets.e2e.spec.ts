@@ -147,6 +147,12 @@ describe('Storefront — publishable keys and widget endpoints (e2e)', () => {
       expect((await quote(key.publicKey, { Origin: 'https://cairo.nile-shops.example' })).status).toBe(200);
       expect((await quote(key.publicKey, { Referer: `${SHOP}/checkout?step=2` })).status).toBe(200);
 
+      // The portal previews the widget from GoTurtle's own address: always allowed, also when the
+      // browser sends no Origin (same-origin GET) and only says so with Sec-Fetch-Site.
+      expect((await quote(key.publicKey, { Host: 'app.goturtle.test', 'X-Forwarded-Proto': 'https', Origin: 'https://app.goturtle.test' })).status).toBe(200);
+      expect((await quote(key.publicKey, { 'Sec-Fetch-Site': 'same-origin' })).status).toBe(200);
+      expect((await quote(key.publicKey, { 'Sec-Fetch-Site': 'cross-site' })).body.code).toBe('ORIGIN_REQUIRED');
+
       // A cash order adds the collection fee.
       const cod = await quote(key.publicKey, { Origin: SHOP }, { codAmountCents: 500_000 });
       expect(cod.status).toBe(200);
