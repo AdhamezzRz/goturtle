@@ -14,6 +14,33 @@ export interface ConnectorCredentials {
   consumerSecret?: string;
   /** Zid: the `Authorization` bearer token (the manager token goes in accessToken). */
   authorizationToken?: string;
+  /** Shopify Dev Dashboard app: client id + secret are exchanged for a 24 h Admin API token (cached in accessToken). */
+  clientId?: string;
+  clientSecret?: string;
+  /** ISO time the cached Shopify token stops working (client-credentials grant only). */
+  accessTokenExpiresAt?: string;
+}
+
+/** Which store orders become shipments. The defaults import everything the connector could import before rules existed. */
+export interface ImportRules {
+  /** ANY: every order · COD_ONLY: only cash on delivery · PREPAID_ONLY: only orders paid online. */
+  payment: 'ANY' | 'COD_ONLY' | 'PREPAID_ONLY';
+  /** Skip orders paid online whose payment has not gone through yet (platforms that report it). */
+  skipUnpaid: boolean;
+  /** Only these store statuses are imported (lower-case, the store's own names). Empty = no status filter. */
+  statuses: string[];
+}
+
+/** GoTurtle milestones that can be pushed back to the store. */
+export const SYNC_EVENTS = ['PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED_ATTEMPT', 'RETURNED', 'CANCELLED'] as const;
+export type SyncEvent = (typeof SYNC_EVENTS)[number];
+
+export interface SyncBackSettings {
+  enabled: boolean;
+  /** Let the store notify the shopper (Shopify notify_customer, WooCommerce customer note, Salla status SMS). */
+  notifyCustomer: boolean;
+  /** Milestone → store-side action id from the platform's catalog ('' = do nothing). */
+  map: Record<SyncEvent, string>;
 }
 
 export interface ConnectorSettings {
@@ -22,9 +49,97 @@ export interface ConnectorSettings {
   codGateways: string[];
   defaultWeightGrams: number;
   pickupLocationId: string | null;
+  importRules: ImportRules;
+  syncBack: SyncBackSettings;
+  /** Periodically pull recent store orders to catch missed webhooks (platforms with a verified orders API). */
+  reconcile: boolean;
 }
 
 export const DEFAULT_COD_GATEWAYS = ['Cash on Delivery (COD)', 'cod', 'Cash on delivery', 'الدفع عند الاستلام'];
+
+export const DEFAULT_IMPORT_RULES: ImportRules = { payment: 'ANY', skipUnpaid: false, statuses: [] };
+
+const NO_SYNC: Record<SyncEvent, string> = { PICKED_UP: '', OUT_FOR_DELIVERY: '', DELIVERED: '', FAILED_ATTEMPT: '', RETURNED: '', CANCELLED: '' };
+
+/**
+ * Store-side actions per platform (ids are the platform's own status names where it has them):
+ *  - Shopify: `fulfill` creates the fulfillment with tracking; the rest also post a fulfillment event with that status.
+ *  - WooCommerce: an order status slug, or `note` to only add an order note. Custom status slugs are accepted.
+ *  - Salla / Zid / EasyOrders: the platform's order status. YouCan: `fulfill` (with the tracking number).
+ */
+export const SYNC_ACTIONS: Record<string, { actions: string[]; allowCustom: boolean; defaults: Record<SyncEvent, string>; legacy: Record<SyncEvent, string> }> = {
+  SHOPIFY: {
+    actions: ['fulfill', 'in_transit', 'out_for_delivery', 'attempted_delivery', 'delivered', 'failure'],
+    allowCustom: false,
+    defaults: { PICKED_UP: 'in_transit', OUT_FOR_DELIVERY: 'out_for_delivery', DELIVERED: 'delivered', FAILED_ATTEMPT: 'attempted_delivery', RETURNED: 'failure', CANCELLED: '' },
+    // Connections created before sync-back was configurable only ever fulfilled the order once it was delivered.
+    legacy: { ...NO_SYNC, DELIVERED: 'fulfill' },
+  },
+  WOOCOMMERCE: {
+    actions: ['note', 'processing', 'on-hold', 'completed', 'cancelled', 'failed', 'refunded'],
+    allowCustom: true,
+    defaults: { PICKED_UP: 'note', OUT_FOR_DELIVERY: 'note', DELIVERED: 'completed', FAILED_ATTEMPT: 'note', RETURNED: 'note', CANCELLED: 'note' },
+    legacy: NO_SYNC,
+  },
+  SALLA: {
+    actions: ['in_progress', 'shipped', 'delivering', 'delivered', 'completed', 'canceled'],
+    allowCustom: false,
+    defaults: { PICKED_UP: 'shipped', OUT_FOR_DELIVERY: 'delivering', DELIVERED: 'delivered', FAILED_ATTEMPT: '', RETURNED: '', CANCELLED: '' },
+    legacy: NO_SYNC,
+  },
+  ZID: {
+    // `cancelled` is left out on purpose: Zid asks for a marketplace cancellation reason we cannot know.
+    actions: ['preparing', 'indelivery', 'delivered'],
+    allowCustom: true,
+    defaults: { PICKED_UP: 'indelivery', OUT_FOR_DELIVERY: 'indelivery', DELIVERED: 'delivered', FAILED_ATTEMPT: '', RETURNED: '', CANCELLED: '' },
+    legacy: NO_SYNC,
+  },
+  YOUCAN: {
+    actions: ['fulfill'],
+    allowCustom: false,
+    defaults: { ...NO_SYNC, PICKED_UP: 'fulfill' },
+    legacy: NO_SYNC,
+  },
+  EASYORDERS: {
+    actions: ['processing', 'waiting_for_pickup', 'in_delivery', 'delivered', 'returning_from_delivery', 'canceled'],
+    allowCustom: false,
+    defaults: { PICKED_UP: 'in_delivery', OUT_FOR_DELIVERY: 'in_delivery', DELIVERED: 'delivered', FAILED_ATTEMPT: '', RETURNED: 'returning_from_delivery', CANCELLED: '' },
+    legacy: NO_SYNC,
+  },
+};
+
+/** What GoTurtle can do on each platform beyond receiving its webhooks (only APIs verified against the platform docs). */
+export const PROVIDER_CAPABILITIES: Record<string, { syncBack: boolean; importOrders: boolean; autoWebhooks: boolean }> = {
+  SHOPIFY: { syncBack: true, importOrders: true, autoWebhooks: true },
+  WOOCOMMERCE: { syncBack: true, importOrders: true, autoWebhooks: true },
+  SALLA: { syncBack: true, importOrders: false, autoWebhooks: false },
+  ZID: { syncBack: true, importOrders: false, autoWebhooks: false },
+  YOUCAN: { syncBack: true, importOrders: false, autoWebhooks: false },
+  EASYORDERS: { syncBack: true, importOrders: false, autoWebhooks: false },
+};
+
+export const capabilitiesOf = (provider: string) => PROVIDER_CAPABILITIES[provider] ?? { syncBack: false, importOrders: false, autoWebhooks: false };
+
+const CUSTOM_ACTION = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+
+export function isValidSyncAction(provider: string, action: string): boolean {
+  if (action === '') return true;
+  const cat = SYNC_ACTIONS[provider];
+  if (!cat) return false;
+  return cat.actions.includes(action) || (cat.allowCustom && CUSTOM_ACTION.test(action));
+}
+
+/** Sync-back for a brand-new connection: everything the platform supports, switched on. */
+export function newConnectionSyncBack(provider: string): SyncBackSettings {
+  const cat = SYNC_ACTIONS[provider];
+  return { enabled: !!cat, notifyCustomer: false, map: { ...(cat?.defaults ?? NO_SYNC) } };
+}
+
+/** Sync-back for a connection saved before the setting existed: exactly what the connector did then. */
+function legacySyncBack(provider: string | undefined): SyncBackSettings {
+  const legacy = (provider && SYNC_ACTIONS[provider]?.legacy) || NO_SYNC;
+  return { enabled: Object.values(legacy).some(Boolean), notifyCustomer: false, map: { ...legacy } };
+}
 
 export const DEFAULT_SETTINGS: ConnectorSettings = {
   autoCreate: true,
@@ -32,17 +147,70 @@ export const DEFAULT_SETTINGS: ConnectorSettings = {
   codGateways: DEFAULT_COD_GATEWAYS,
   defaultWeightGrams: 1000,
   pickupLocationId: null,
+  importRules: DEFAULT_IMPORT_RULES,
+  syncBack: legacySyncBack(undefined),
+  reconcile: false,
 };
 
-export function withDefaultSettings(s: Partial<ConnectorSettings> | Record<string, unknown> | null | undefined): ConnectorSettings {
+/**
+ * Stored settings + defaults. Keys missing from a stored row fall back to the
+ * behaviour the connector had before the key existed (so nothing changes for
+ * existing connections); new connections get explicit values at creation.
+ */
+export function withDefaultSettings(s: Partial<ConnectorSettings> | Record<string, unknown> | null | undefined, provider?: string): ConnectorSettings {
   const v = (s ?? {}) as Partial<ConnectorSettings>;
+  const rules = (v.importRules ?? {}) as Partial<ImportRules>;
+  const sync = (v.syncBack ?? null) as Partial<SyncBackSettings> | null;
+  const legacy = legacySyncBack(provider);
+  const map = { ...legacy.map };
+  if (sync?.map) for (const e of SYNC_EVENTS) if (typeof sync.map[e] === 'string') map[e] = sync.map[e];
   return {
     autoCreate: typeof v.autoCreate === 'boolean' ? v.autoCreate : DEFAULT_SETTINGS.autoCreate,
     defaultServiceLevel: v.defaultServiceLevel ?? DEFAULT_SETTINGS.defaultServiceLevel,
     codGateways: Array.isArray(v.codGateways) && v.codGateways.length ? v.codGateways : DEFAULT_SETTINGS.codGateways,
     defaultWeightGrams: typeof v.defaultWeightGrams === 'number' && v.defaultWeightGrams > 0 ? v.defaultWeightGrams : DEFAULT_SETTINGS.defaultWeightGrams,
     pickupLocationId: v.pickupLocationId ?? null,
+    importRules: {
+      payment: rules.payment === 'COD_ONLY' || rules.payment === 'PREPAID_ONLY' ? rules.payment : 'ANY',
+      skipUnpaid: rules.skipUnpaid === true,
+      statuses: Array.isArray(rules.statuses) ? rules.statuses.map((x) => String(x).trim().toLowerCase()).filter(Boolean) : [],
+    },
+    syncBack: {
+      enabled: sync && typeof sync.enabled === 'boolean' ? sync.enabled : legacy.enabled,
+      notifyCustomer: sync?.notifyCustomer === true,
+      map,
+    },
+    reconcile: v.reconcile === true,
   };
+}
+
+/** What the store says about an order, in the store's own words — the input of the import rules. */
+export interface StoreOrderFacts {
+  /** Store order status, lower-case (WooCommerce status, Salla slug, Zid code …). Null when the platform has none. */
+  status: string | null;
+  /** True / false when the platform reports whether the order is paid; null when it does not. */
+  paid: boolean | null;
+}
+
+/** First import rule the order violates (human text), or null when it may be imported. */
+export function importRuleViolation(rules: ImportRules, facts: StoreOrderFacts | null | undefined, paymentMethod: 'COD' | 'PREPAID' | undefined): string | null {
+  if (facts && rules.statuses.length && facts.status !== null && !rules.statuses.includes(facts.status)) {
+    return `Store status "${facts.status}" is not in this connection's import rules`;
+  }
+  if (rules.payment === 'COD_ONLY' && paymentMethod === 'PREPAID') return 'Only cash-on-delivery orders are imported (import rules)';
+  if (rules.payment === 'PREPAID_ONLY' && paymentMethod !== 'PREPAID') return 'Only orders paid online are imported (import rules)';
+  if (rules.skipUnpaid && paymentMethod === 'PREPAID' && facts?.paid === false) return 'The online payment has not gone through yet (import rules)';
+  return null;
+}
+
+export function shopifyFacts(o: ShopifyOrder): StoreOrderFacts {
+  const fin = (o.financial_status ?? '').toLowerCase();
+  return { status: fin || null, paid: fin ? ['paid', 'partially_refunded', 'refunded'].includes(fin) : null };
+}
+
+export function wooFacts(o: WooOrder): StoreOrderFacts {
+  const status = (o.status ?? '').toLowerCase() || null;
+  return { status, paid: o.date_paid ? true : status ? ['processing', 'completed'].includes(status) : null };
 }
 
 /** A store order that cannot become a shipment (bad phone, no address …). Not retryable. */
@@ -111,6 +279,8 @@ interface ShopifyAddress {
 export interface ShopifyOrder {
   id: number | string;
   name?: string;
+  /** null (nothing shipped yet), partial, fulfilled, restocked. */
+  fulfillment_status?: string | null;
   order_number?: number;
   currency?: string;
   total_price?: string;

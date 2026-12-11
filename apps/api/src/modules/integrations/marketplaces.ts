@@ -308,12 +308,13 @@ export function classifyYouCan(body: unknown, headers: Headers): MarketplaceEven
   const order = obj(isObj(b.order) ? b.order : isObj(b.data) ? b.data : b);
   const externalId = str(order.id);
   const reference = first(order.ref, order.reference, order.id);
-  const event = lower(header(headers, 'x-youcan-event') ?? b.event);
+  // REST hooks send X-YOUCAN-TOPIC and a { event_name, event_happened_at, data } envelope.
+  const event = lower(header(headers, 'x-youcan-topic') ?? header(headers, 'x-youcan-event') ?? b.event_name ?? b.event);
   const status = lower(order.status_new ?? order.status);
   const cancelled = event.includes('cancel') || CANCELLED.includes(status) || !!order.canceled_at || !!order.cancelled_at || order.is_canceled === true;
   if (!externalId) return { kind: 'ignore', externalId: '', reference: null, reason: 'The payload has no order id', order };
   if (cancelled) return { kind: 'cancel', externalId, reference, order };
-  if (!event || event.includes('order.create') || event.includes('order.update') || event === 'order.created') return { kind: 'create', externalId, reference, order };
+  if (!event || event.includes('order.create') || event.includes('order.update') || event === 'order.paid') return { kind: 'create', externalId, reference, order };
   return { kind: 'ignore', externalId, reference, reason: `Event ${event} is not handled`, order };
 }
 
@@ -348,6 +349,13 @@ export function mapYouCanOrder(order: Obj, ctx: MapContext): CreateOrderInput {
 
 export function classifyEasyOrders(body: unknown): MarketplaceEvent {
   const b = obj(body);
+  // Documented status-change webhook: { event_type: "order-status-update", order_id, old_status, new_status } — no order body.
+  if (lower(b.event_type) === 'order-status-update' && str(b.order_id)) {
+    const externalId = str(b.order_id);
+    const next = lower(b.new_status);
+    if (CANCELLED.includes(next)) return { kind: 'cancel', externalId, reference: null, order: b };
+    return { kind: 'ignore', externalId, reference: null, reason: `Status change to ${next || '(none)'} needs no action`, order: b };
+  }
   const order = obj(isObj(b.order) ? b.order : isObj(b.data) ? b.data : b);
   const externalId = str(order.id);
   const reference = first(order.short_id, order.order_number, order.id);
@@ -393,6 +401,19 @@ export function mapMarketplaceOrder(provider: MarketplaceProvider, order: Obj, c
     case 'YOUCAN': return mapYouCanOrder(order, ctx);
     case 'EASYORDERS': return mapEasyOrdersOrder(order, ctx);
   }
+}
+
+/** The store's own order status (for import rules). These platforms do not report "paid" in a way we rely on. */
+export function marketplaceFacts(provider: MarketplaceProvider, order: Record<string, unknown>): { status: string | null; paid: boolean | null } {
+  const status = (() => {
+    switch (provider) {
+      case 'SALLA': return lower(obj(order.status).slug || order.status);
+      case 'ZID': return lower(obj(order.order_status).code || order.order_status || order.status);
+      case 'YOUCAN': return lower(order.status_new ?? order.status);
+      case 'EASYORDERS': return lower(order.status);
+    }
+  })();
+  return { status: status || null, paid: null };
 }
 
 /** Store identifier: domain, store handle or numeric merchant id (lower-case, no scheme or path). */

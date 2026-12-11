@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsISO8601, IsInt, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { ServiceLevel } from '@goturtle/shared';
 import { PageQuery } from '../../common/pagination';
 
@@ -22,6 +22,37 @@ export class IntegrationCredentialsDto {
 
   @ApiPropertyOptional({ description: 'Zid: Authorization bearer token (the X-Manager-Token goes in accessToken)' })
   @IsOptional() @IsString() @MaxLength(1000) authorizationToken?: string;
+
+  @ApiPropertyOptional({ description: 'Shopify app created in the Dev Dashboard: client ID (exchanged with the secret for a 24 h Admin API token)' })
+  @IsOptional() @IsString() @MaxLength(300) clientId?: string;
+
+  @ApiPropertyOptional({ description: 'Shopify app client secret (also the key Shopify signs API-registered webhooks with)' })
+  @IsOptional() @IsString() @MaxLength(300) clientSecret?: string;
+}
+
+export class ImportRulesDto {
+  @ApiPropertyOptional({ enum: ['ANY', 'COD_ONLY', 'PREPAID_ONLY'], default: 'ANY' })
+  @IsOptional() @IsIn(['ANY', 'COD_ONLY', 'PREPAID_ONLY']) payment?: 'ANY' | 'COD_ONLY' | 'PREPAID_ONLY';
+
+  @ApiPropertyOptional({ default: false, description: 'Skip orders paid online whose payment has not gone through yet (Shopify, WooCommerce)' })
+  @IsOptional() @IsBoolean() skipUnpaid?: boolean;
+
+  @ApiPropertyOptional({ type: [String], example: ['processing'], description: 'Only import orders in these store statuses (the store’s own names). Empty = no status filter' })
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @MaxLength(40, { each: true }) statuses?: string[];
+}
+
+export class SyncBackDto {
+  @ApiPropertyOptional({ description: 'Send shipment progress back to the store' })
+  @IsOptional() @IsBoolean() enabled?: boolean;
+
+  @ApiPropertyOptional({ default: false, description: 'Let the store notify the shopper (Shopify notify_customer, WooCommerce customer note, Salla status SMS)' })
+  @IsOptional() @IsBoolean() notifyCustomer?: boolean;
+
+  @ApiPropertyOptional({
+    example: { PICKED_UP: 'in_transit', DELIVERED: 'delivered' },
+    description: 'GoTurtle milestone (PICKED_UP, OUT_FOR_DELIVERY, DELIVERED, FAILED_ATTEMPT, RETURNED, CANCELLED) → store-side action from GET /integrations/meta; "" = do nothing',
+  })
+  @IsOptional() @IsObject() map?: Record<string, string>;
 }
 
 export class IntegrationSettingsDto {
@@ -39,6 +70,15 @@ export class IntegrationSettingsDto {
 
   @ApiPropertyOptional({ nullable: true, description: 'Pickup location for imported orders (defaults to the brand default)' })
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(32) pickupLocationId?: string | null;
+
+  @ApiPropertyOptional({ type: ImportRulesDto, description: 'Which store orders become shipments' })
+  @IsOptional() @ValidateNested() @Type(() => ImportRulesDto) importRules?: ImportRulesDto;
+
+  @ApiPropertyOptional({ type: SyncBackDto, description: 'What the store is told as the shipment moves' })
+  @IsOptional() @ValidateNested() @Type(() => SyncBackDto) syncBack?: SyncBackDto;
+
+  @ApiPropertyOptional({ description: 'Pull recent store orders periodically to catch missed webhooks (Shopify, WooCommerce)' })
+  @IsOptional() @IsBoolean() reconcile?: boolean;
 }
 
 export class CreateIntegrationDto {
@@ -79,4 +119,39 @@ export class IntegrationsQueryDto extends PageQuery {
 
   @ApiPropertyOptional({ enum: ['ACTIVE', 'PAUSED', 'ERROR'] })
   @IsOptional() @IsIn(['ACTIVE', 'PAUSED', 'ERROR']) status?: 'ACTIVE' | 'PAUSED' | 'ERROR';
+}
+
+export const EVENT_OUTCOMES = ['PENDING', 'CREATED', 'DUPLICATE', 'CANCELLED', 'SKIPPED', 'REJECTED', 'FAILED', 'SYNCED'] as const;
+
+export class IntegrationEventsQueryDto extends PageQuery {
+  @ApiPropertyOptional({ description: 'Staff only' })
+  @IsOptional() @IsString() @MaxLength(32) brandId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional() @IsString() @MaxLength(32) connectionId?: string;
+
+  @ApiPropertyOptional({ enum: CONNECTOR_PROVIDERS })
+  @IsOptional() @IsIn(CONNECTOR_PROVIDERS as unknown as string[]) provider?: ConnectorProvider;
+
+  @ApiPropertyOptional({ enum: ['INBOUND', 'OUTBOUND'] })
+  @IsOptional() @IsIn(['INBOUND', 'OUTBOUND']) direction?: 'INBOUND' | 'OUTBOUND';
+
+  @ApiPropertyOptional({ description: `One or more of ${EVENT_OUTCOMES.join(', ')} (comma-separated)` })
+  @IsOptional() @Matches(/^[A-Z]+(,[A-Z]+)*$/) @MaxLength(100) outcome?: string;
+
+  @ApiPropertyOptional({ description: 'Only rejected / failed events nobody has dealt with yet' })
+  @IsOptional() @Transform(({ value }) => value === true || value === 'true' || value === '1') @IsBoolean() attention?: boolean;
+
+  // `q` (from PageQuery) searches the store order number, store order id, tracking number and reason.
+
+  @ApiPropertyOptional({ description: 'ISO date-time' })
+  @IsOptional() @IsISO8601() from?: string;
+
+  @ApiPropertyOptional({ description: 'ISO date-time' })
+  @IsOptional() @IsISO8601() to?: string;
+}
+
+export class ImportOrdersDto {
+  @ApiPropertyOptional({ default: 3, minimum: 1, maximum: 30, description: 'Pull store orders created in the last N days' })
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(30) days?: number;
 }

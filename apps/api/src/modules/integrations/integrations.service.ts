@@ -1,11 +1,11 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { and, count, desc, eq, or, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, or, type SQL } from 'drizzle-orm';
 import type { Db } from '../../db/client';
-import { brandLocations, brands, integrationConnections, orders } from '../../db/schema';
+import { brandLocations, brands, integrationConnections, integrationEvents, orders } from '../../db/schema';
 import { InjectDb } from '../../core/database.module';
 import { AuditService } from '../../core/audit.service';
-import { decryptJson, encryptJson, randomToken } from '../../common/crypto';
+import { encryptJson, randomToken } from '../../common/crypto';
 import { DomainError, notFound } from '../../common/errors';
 import { offsetOf, paginate } from '../../common/pagination';
 import { integrationActor } from '../../common/actor';
@@ -18,18 +18,21 @@ import { fetchWithTimeout, snippet } from '../notifications/providers/http';
 import { validateWebhookUrl } from '../webhooks/url-guard';
 import { isBrandOwner } from '../users/access';
 import {
-  MappingError, mapShopifyOrder, mapWooOrder, normalizeShopifyDomain, normalizeWooDomain, verifyBase64Hmac, withDefaultSettings,
-  type ConnectorCredentials, type ConnectorSettings, type ShopifyOrder, type WooOrder,
+  MappingError, SYNC_ACTIONS, SYNC_EVENTS, capabilitiesOf, importRuleViolation, isValidSyncAction, mapShopifyOrder, mapWooOrder, newConnectionSyncBack,
+  normalizeShopifyDomain, normalizeWooDomain, shopifyFacts, verifyBase64Hmac, withDefaultSettings, wooFacts,
+  type ConnectorCredentials, type ConnectorSettings, type ShopifyOrder, type StoreOrderFacts, type WooOrder,
 } from './connectors';
 import {
-  MARKETPLACE_META, classifyMarketplace, isMarketplace, mapMarketplaceOrder, marketplaceExternalId, normalizeStoreRef, probeRequest, probeStoreName, verifyMarketplace,
+  MARKETPLACE_META, classifyMarketplace, isMarketplace, mapMarketplaceOrder, marketplaceExternalId, marketplaceFacts, normalizeStoreRef, probeRequest, probeStoreName, verifyMarketplace,
   type MarketplaceProvider,
 } from './marketplaces';
 import type { ConnectorProvider, CreateIntegrationDto, IntegrationSettingsDto, IntegrationsQueryDto, UpdateIntegrationDto } from './integrations.dto';
+import { IntegrationEventsService, presentEvent, type ConnectionHealth, type EventOrigin, type EventRow, type RecordEventInput } from './integration-events.service';
+import { SHOPIFY_API_VERSION, StoreClientsService, storeLabel, type ConnectionRow } from './store-clients.service';
+import { StoreWebhooksService, webhookUrlOf } from './store-webhooks.service';
 
-type ConnectionRow = typeof integrationConnections.$inferSelect;
-
-export const SHOPIFY_API_VERSION = '2024-10';
+export { SHOPIFY_API_VERSION };
+export type { ConnectionRow };
 
 export interface InboundResult {
   ok: boolean;
@@ -38,20 +41,85 @@ export interface InboundResult {
   reason?: string;
 }
 
+type RawHeaders = Record<string, string | string[] | undefined>;
+
 /**
- * E-commerce connectors (Shopify, WooCommerce): connection management,
- * signed inbound order webhooks → ORDER_INTAKE, and outbound fulfillment sync.
- * Credentials are stored encrypted (AES-256-GCM) and never returned.
+ * What is kept of an inbound store event so it can be processed again:
+ * the event headers that matter (never signatures or credentials) and the body.
+ */
+export interface StoredInbound {
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+/** Where an order handed to importMappedOrder came from, and what to keep of it in the event log. */
+export interface ImportContext {
+  /** WEBHOOK (default), IMPORT (on-demand pull), RECONCILE (periodic pull) or REPLAY. */
+  origin?: EventOrigin;
+  /** The store's event name, e.g. `orders/create`. */
+  topic?: string | null;
+  /** The raw store event; stored (redacted, size-capped) when the order is not imported, so it can be replayed. */
+  payload?: Record<string, unknown> | null;
+  /** The store's own status / paid flag, checked against the connection's import rules. */
+  facts?: StoreOrderFacts | null;
+  /** The event being replayed. */
+  replayOfId?: string | null;
+  /** Do not log orders that already exist (bulk pulls would repeat every order on every run). */
+  quietDuplicates?: boolean;
+}
+
+/** A store event reduced to what the import path needs. */
+interface Classified {
+  kind: 'create' | 'cancel' | 'ignore';
+  topic: string;
+  externalId: string;
+  reference: string | null;
+  reason?: string;
+  map?: () => CreateOrderInput;
+  facts?: StoreOrderFacts | null;
+}
+
+export type ReplayHandler = (connection: ConnectionRow, stored: StoredInbound, ctx: { origin: EventOrigin; replayOfId: string | null }) => Promise<InboundResult>;
+
+/** Event headers worth keeping with a stored payload. Signatures and credentials are never stored. */
+const KEPT_HEADERS = [
+  'x-shopify-topic', 'x-shopify-webhook-id', 'x-shopify-triggered-at', 'x-shopify-api-version',
+  'x-wc-webhook-topic', 'x-wc-webhook-event', 'x-wc-webhook-resource', 'x-wc-webhook-id', 'x-wc-webhook-delivery-id',
+  'x-youcan-topic', 'x-youcan-event', 'x-youcan-delivery-id',
+];
+
+export function keptHeaders(headers: RawHeaders): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of KEPT_HEADERS) {
+    const v = header(headers, name);
+    if (v) out[name] = v.slice(0, 200);
+  }
+  return out;
+}
+
+/**
+ * E-commerce connectors (Shopify, WooCommerce, EasyOrders, Zid, Salla,
+ * YouCan): connection management and signed inbound order webhooks →
+ * ORDER_INTAKE. Every inbound event is written to the connection's event log
+ * (integration_events) and the ones that did not become a shipment can be
+ * replayed. Credentials are stored encrypted (AES-256-GCM) and never returned.
+ *
+ * Outbound status sync lives in StoreSyncService, pulls in StoreImportService,
+ * webhook registration in StoreWebhooksService.
  */
 @Injectable()
 export class IntegrationsService {
   private readonly log = new Logger('Integrations');
+  private readonly replayHandlers = new Map<string, ReplayHandler>();
 
   constructor(
     @InjectDb() private readonly db: Db,
     private readonly audit: AuditService,
     private readonly moduleRef: ModuleRef,
     private readonly notifications: NotificationsService,
+    private readonly events: IntegrationEventsService,
+    private readonly clients: StoreClientsService,
+    private readonly webhooks: StoreWebhooksService,
   ) {}
 
   /** Resolved lazily: the Orders module provides it (and tests override it). */
@@ -84,17 +152,20 @@ export class IntegrationsService {
         .offset(offsetOf(q)),
       this.db.select({ n: count() }).from(integrationConnections).where(where),
     ]);
-    return paginate(rows.map((r) => ({ ...this.present(r.c, false), brandName: r.brandName })), Number(n), q);
+    const health = await this.events.health(rows.map((r) => r.c.id));
+    return paginate(rows.map((r) => ({ ...this.present(r.c, false, health.get(r.c.id)), brandName: r.brandName })), Number(n), q);
   }
 
   async get(p: Principal, id: string) {
     const c = await this.load(p, id);
-    return this.present(c, !isStaff(p) && isBrandOwner(p));
+    return this.presentWithHealth(c, !isStaff(p) && isBrandOwner(p));
   }
 
   async create(brandId: string, dto: CreateIntegrationDto, actor: Principal, meta: RequestMetaInfo) {
     const shopDomain = await this.domain(dto.provider, dto.shopDomain);
-    const settings = await this.settings(brandId, dto.settings, withDefaultSettings(null));
+    // New connections get everything the platform supports switched on; rows saved before these settings existed keep their old behaviour.
+    const fresh: ConnectorSettings = { ...withDefaultSettings(null, dto.provider), syncBack: newConnectionSyncBack(dto.provider), reconcile: capabilitiesOf(dto.provider).importOrders };
+    const settings = await this.settings(brandId, dto.provider, dto.settings, fresh);
     const credentials = cleanCredentials(dto.credentials ?? {});
     const [existing] = await this.db
       .select({ id: integrationConnections.id })
@@ -110,16 +181,28 @@ export class IntegrationsService {
       })
       .$returningId();
     await this.audit.record(actor, { action: 'integration.create', entity: 'IntegrationConnection', entityId: row.id, after: { provider: dto.provider, shopDomain, settings } }, meta);
-    return this.present(await this.loadRaw(row.id), true);
+    return this.presentWithHealth(await this.loadRaw(row.id), true);
   }
 
   async update(p: Principal, id: string, dto: UpdateIntegrationDto, meta: RequestMetaInfo) {
     const before = await this.load(p, id);
     const patch: Partial<typeof integrationConnections.$inferInsert> = {};
     if (dto.shopDomain !== undefined) patch.shopDomain = await this.domain(before.provider as ConnectorProvider, dto.shopDomain);
-    if (dto.settings !== undefined) patch.settings = (await this.settings(before.brandId, dto.settings, withDefaultSettings(before.settings))) as unknown as Record<string, unknown>;
+    if (dto.settings !== undefined) {
+      patch.settings = (await this.settings(before.brandId, before.provider, dto.settings, withDefaultSettings(before.settings, before.provider))) as unknown as Record<string, unknown>;
+    }
     if (dto.credentials !== undefined) {
-      const merged = cleanCredentials({ ...this.credentials(before), ...dto.credentials });
+      const current = this.clients.credentials(before);
+      // Only the fields that were sent: the DTO instance carries every other field as `undefined`, which must not wipe stored values.
+      const sent = Object.fromEntries(Object.entries(dto.credentials).filter(([, v]) => v !== undefined)) as ConnectorCredentials;
+      const merged = cleanCredentials({ ...current, ...sent });
+      // A cached Shopify token belongs to the app credentials it was issued for.
+      if (merged.clientId !== current.clientId || merged.clientSecret !== current.clientSecret) {
+        delete merged.accessTokenExpiresAt;
+        if (current.accessTokenExpiresAt && sent.accessToken === undefined) delete merged.accessToken;
+      } else if (sent.accessToken !== undefined) {
+        delete merged.accessTokenExpiresAt;
+      }
       patch.credentials = Object.keys(merged).length ? encryptJson(merged) : null;
     }
     if (dto.status !== undefined) {
@@ -128,28 +211,36 @@ export class IntegrationsService {
     }
     if (Object.keys(patch).length) await this.db.update(integrationConnections).set(patch).where(eq(integrationConnections.id, id));
     await this.audit.record(p, { action: 'integration.update', entity: 'IntegrationConnection', entityId: id, before: this.present(before, false), after: { ...patch, credentials: dto.credentials ? '[updated]' : undefined } }, meta);
-    return this.present(await this.loadRaw(id), isBrandOwner(p));
+    return this.presentWithHealth(await this.loadRaw(id), isBrandOwner(p));
   }
 
   async remove(p: Principal, id: string, meta: RequestMetaInfo) {
     const before = await this.load(p, id);
+    // Webhooks GoTurtle registered in the store would keep firing at a dead address.
+    const registered = this.webhooks.summary(before).topics.some((t) => t.registered);
+    const cleanup = registered ? await this.webhooks.unregister(before, { bestEffort: true }).catch(() => null) : null;
     await this.db.delete(integrationConnections).where(eq(integrationConnections.id, id));
     await this.audit.record(p, { action: 'integration.delete', entity: 'IntegrationConnection', entityId: id, before: this.present(before, false) }, meta);
-    return { deleted: true };
+    return { deleted: true, ...(registered ? { webhooksRemoved: !!cleanup && !cleanup.problem } : {}) };
   }
 
   async rotateInboundSecret(p: Principal, id: string, meta: RequestMetaInfo) {
-    await this.load(p, id);
+    const before = await this.load(p, id);
     const inboundSecret = `gtin_${randomToken(24)}`;
     await this.db.update(integrationConnections).set({ inboundSecret }).where(eq(integrationConnections.id, id));
     await this.audit.record(p, { action: 'integration.rotate_secret', entity: 'IntegrationConnection', entityId: id }, meta);
-    return { id, inboundSecret };
+    // WooCommerce webhooks we registered carry the old secret: replace them so deliveries keep verifying.
+    let webhooksUpdated: boolean | undefined;
+    if (before.provider === 'WOOCOMMERCE' && this.webhooks.summary(before).topics.some((t) => t.registered)) {
+      webhooksUpdated = await this.webhooks.register({ ...before, inboundSecret }).then(() => true, () => false);
+    }
+    return { id, inboundSecret, ...(webhooksUpdated === undefined ? {} : { webhooksUpdated }) };
   }
 
   /** Calls the store API with the stored credentials. Updates status/lastError. */
   async test(p: Principal, id: string) {
     const c = await this.load(p, id);
-    const creds = this.credentials(c);
+    const creds = this.clients.credentials(c);
     let result: { ok: boolean; message: string; details?: Record<string, unknown> };
     try {
       result = isMarketplace(c.provider) ? await this.testMarketplace(c.provider, creds) : c.provider === 'SHOPIFY' ? await this.testShopify(c, creds) : await this.testWoo(c, creds);
@@ -164,8 +255,9 @@ export class IntegrationsService {
   }
 
   private async testShopify(c: ConnectionRow, creds: ConnectorCredentials) {
-    if (!creds.accessToken) return { ok: false, message: 'Add the Shopify Admin API access token first' };
-    const res = await fetchWithTimeout(`https://${c.shopDomain}/admin/api/${SHOPIFY_API_VERSION}/shop.json`, { headers: { 'X-Shopify-Access-Token': creds.accessToken, Accept: 'application/json' } });
+    if (!creds.accessToken && !(creds.clientId && creds.clientSecret)) return { ok: false, message: 'Add the Shopify Admin API access token first' };
+    const token = await this.clients.shopifyToken(c);
+    const res = await fetchWithTimeout(`https://${c.shopDomain}/admin/api/${SHOPIFY_API_VERSION}/shop.json`, { headers: { 'X-Shopify-Access-Token': token, Accept: 'application/json' } });
     if (!res.ok) return { ok: false, message: `Shopify answered ${res.status}: ${snippet(res.text, 200)}` };
     const shop = (res.json as { shop?: { name?: string; domain?: string; currency?: string } } | null)?.shop ?? {};
     const warning = shop.currency && shop.currency !== 'EGP' ? ` Store currency is ${shop.currency}; only EGP orders can be imported.` : '';
@@ -203,114 +295,276 @@ export class IntegrationsService {
   async inboundMarketplace(
     provider: MarketplaceProvider,
     connectionId: string,
-    req: { headers: Record<string, string | string[] | undefined>; rawBody: Buffer | undefined; body: unknown; token?: string | null },
+    req: { headers: RawHeaders; rawBody: Buffer | undefined; body: unknown; token?: string | null },
   ): Promise<InboundResult> {
     const c = await this.inboundConnection(connectionId, provider);
-    if (!verifyMarketplace(provider, req, this.credentials(c), c.inboundSecret)) {
-      throw new DomainError('INVALID_SIGNATURE', 'Webhook signature is invalid', HttpStatus.UNAUTHORIZED);
-    }
-    if (c.status === 'PAUSED') return { ok: true, action: 'ignored', reason: 'Connection is paused' };
-    const event = classifyMarketplace(provider, req.body, req.headers);
-    const reference = event.reference ? `${MARKETPLACE_META[provider].refPrefix}-${event.reference}` : null;
-    if (event.kind === 'ignore') return { ok: true, action: 'ignored', reason: event.reason };
-    const externalId = marketplaceExternalId(provider, event.externalId);
-    if (event.kind === 'cancel') return this.cancelOrder(c, externalId, reference);
-    const settings = withDefaultSettings(c.settings);
-    if (!settings.autoCreate) return { ok: true, action: 'ignored', reason: 'Automatic order creation is off' };
-    return this.importOrder(c, externalId, () => mapMarketplaceOrder(provider, event.order, { brandId: c.brandId, connectionId: c.id, shopDomain: c.shopDomain, settings }), reference);
+    if (!verifyMarketplace(provider, req, this.clients.credentials(c), c.inboundSecret)) return this.badSignature(c);
+    return this.process(c, { headers: keptHeaders(req.headers), body: req.body }, { origin: 'WEBHOOK', replayOfId: null });
   }
 
-  async inboundShopify(connectionId: string, headers: Record<string, string | string[] | undefined>, rawBody: Buffer | undefined, body: unknown): Promise<InboundResult> {
+  async inboundShopify(connectionId: string, headers: RawHeaders, rawBody: Buffer | undefined, body: unknown): Promise<InboundResult> {
     const c = await this.inboundConnection(connectionId, 'SHOPIFY');
-    const creds = this.credentials(c);
-    if (!verifyBase64Hmac(rawBody, header(headers, 'x-shopify-hmac-sha256'), [creds.webhookSecret, c.inboundSecret])) {
-      throw new DomainError('INVALID_SIGNATURE', 'Webhook signature is invalid', HttpStatus.UNAUTHORIZED);
-    }
-    if (c.status === 'PAUSED') return { ok: true, action: 'ignored', reason: 'Connection is paused' };
-    const topic = header(headers, 'x-shopify-topic') ?? '';
-    const order = (body ?? {}) as ShopifyOrder;
-    const settings = withDefaultSettings(c.settings);
-    if (topic === 'orders/create') {
-      if (!settings.autoCreate) return { ok: true, action: 'ignored', reason: 'Automatic order creation is off' };
-      return this.importOrder(c, String(order.id ?? ''), () => mapShopifyOrder(order, { brandId: c.brandId, connectionId: c.id, shopDomain: c.shopDomain, settings }), order.name ?? null);
-    }
-    if (topic === 'orders/cancelled') return this.cancelOrder(c, String(order.id ?? ''), order.name ?? null);
-    return { ok: true, action: 'ignored', reason: `Topic ${topic || '(none)'} is not handled` };
+    const creds = this.clients.credentials(c);
+    // Webhooks created in the Shopify admin are signed with the store's key; those created through the API with the app's client secret.
+    if (!verifyBase64Hmac(rawBody, header(headers, 'x-shopify-hmac-sha256'), [creds.webhookSecret, creds.clientSecret, c.inboundSecret])) return this.badSignature(c);
+    return this.process(c, { headers: keptHeaders(headers), body }, { origin: 'WEBHOOK', replayOfId: null });
   }
 
-  async inboundWoo(connectionId: string, headers: Record<string, string | string[] | undefined>, rawBody: Buffer | undefined, body: unknown): Promise<InboundResult> {
+  async inboundWoo(connectionId: string, headers: RawHeaders, rawBody: Buffer | undefined, body: unknown): Promise<InboundResult> {
     const c = await this.inboundConnection(connectionId, 'WOOCOMMERCE');
     const signature = header(headers, 'x-wc-webhook-signature');
     // WooCommerce sends an unsigned form-encoded `webhook_id=…` ping when the webhook is saved.
     if (!signature && body && typeof body === 'object' && 'webhook_id' in body && !('id' in body)) return { ok: true, action: 'ping' };
-    const creds = this.credentials(c);
-    if (!verifyBase64Hmac(rawBody, signature, [creds.webhookSecret, c.inboundSecret])) {
-      throw new DomainError('INVALID_SIGNATURE', 'Webhook signature is invalid', HttpStatus.UNAUTHORIZED);
-    }
-    if (c.status === 'PAUSED') return { ok: true, action: 'ignored', reason: 'Connection is paused' };
-    const topic = header(headers, 'x-wc-webhook-topic') ?? '';
-    const order = (body ?? {}) as WooOrder;
-    const settings = withDefaultSettings(c.settings);
-    const ref = order.number ? `#${order.number}` : null;
-    if (order.status === 'cancelled' && (topic === 'order.updated' || topic === 'order.created')) return this.cancelOrder(c, String(order.id ?? ''), ref);
-    if (topic === 'order.created' || (topic === 'order.updated' && ['processing', 'on-hold'].includes(order.status ?? ''))) {
-      if (!settings.autoCreate) return { ok: true, action: 'ignored', reason: 'Automatic order creation is off' };
-      if (['failed', 'pending', 'draft', 'checkout-draft', 'refunded'].includes(order.status ?? '') && order.payment_method !== 'cod') {
-        return { ok: true, action: 'ignored', reason: `Order status ${order.status} is not ready to ship` };
-      }
-      return this.importOrder(c, String(order.id ?? ''), () => mapWooOrder(order, { brandId: c.brandId, connectionId: c.id, shopDomain: c.shopDomain, settings }), ref);
-    }
-    return { ok: true, action: 'ignored', reason: `Topic ${topic || '(none)'} is not handled` };
+    const creds = this.clients.credentials(c);
+    if (!verifyBase64Hmac(rawBody, signature, [creds.webhookSecret, c.inboundSecret])) return this.badSignature(c);
+    return this.process(c, { headers: keptHeaders(headers), body }, { origin: 'WEBHOOK', replayOfId: null });
   }
 
-  private async importOrder(c: ConnectionRow, externalId: string, map: () => CreateOrderInput, reference: string | null): Promise<InboundResult> {
+  /** Logs the failed check (without the unverified payload) and answers 401 so the store retries once the secret is fixed. */
+  private async badSignature(c: ConnectionRow): Promise<never> {
+    await this.events.record({
+      connection: c, direction: 'INBOUND', kind: 'signature', outcome: 'REJECTED', coalesce: true,
+      reason: `The webhook signature did not match. Check that the secret saved in ${storeLabel(c.provider)} is the one shown for this connection.`,
+    });
+    throw new DomainError('INVALID_SIGNATURE', 'Webhook signature is invalid', HttpStatus.UNAUTHORIZED);
+  }
+
+  /**
+   * Lets another module process stored events of its own provider when they
+   * are replayed (the built-in platforms are handled here).
+   */
+  registerReplayHandler(provider: string, handler: ReplayHandler) {
+    this.replayHandlers.set(provider, handler);
+  }
+
+  /** One verified store event (live, pulled or replayed) → the import path, with an event-log entry whatever happens. */
+  async process(c: ConnectionRow, stored: StoredInbound, ctx: { origin: EventOrigin; replayOfId: string | null; quietDuplicates?: boolean }): Promise<InboundResult> {
+    const settings = withDefaultSettings(c.settings, c.provider);
+    // A webhook that passed the signature check proves the secret is right again: earlier signature failures are settled.
+    if (ctx.origin === 'WEBHOOK') await this.resolveSignatureProblems(c.id);
+    let ev: Classified;
+    if (c.provider === 'SHOPIFY') ev = this.classifyShopify(c, stored, settings);
+    else if (c.provider === 'WOOCOMMERCE') ev = this.classifyWoo(c, stored, settings);
+    else if (isMarketplace(c.provider)) ev = this.classifyMarketplaceEvent(c, c.provider, stored, settings);
+    else {
+      const handler = this.replayHandlers.get(c.provider);
+      if (!handler) return { ok: false, action: 'ignored', reason: `Events of ${c.provider} connections cannot be processed here` };
+      return handler(c, stored, { origin: ctx.origin, replayOfId: ctx.replayOfId });
+    }
+    // Someone asked for this event explicitly (replay, import now): a pause or "automatic creation off" does not apply.
+    const manual = ctx.origin === 'REPLAY' || ctx.origin === 'IMPORT';
+    const base = { connection: c, direction: 'INBOUND' as const, topic: ev.topic || null, origin: ctx.origin, externalId: ev.externalId || null, reference: ev.reference, replayOfId: ctx.replayOfId };
+    const payload = stored as unknown as Record<string, unknown>;
+    if (ev.kind === 'ignore') {
+      await this.events.record({ ...base, kind: 'event', outcome: 'SKIPPED', reason: ev.reason ?? 'Nothing to do for this event', coalesce: true });
+      return { ok: true, action: 'ignored', reason: ev.reason };
+    }
+    const kind = ev.kind === 'cancel' ? 'order.cancel' : 'order.create';
+    if (c.status === 'PAUSED' && !manual) {
+      await this.events.record({ ...base, kind, outcome: 'SKIPPED', reason: 'Connection is paused', payload, replayable: true, coalesce: true });
+      return { ok: true, action: 'ignored', reason: 'Connection is paused' };
+    }
+    if (ev.kind === 'cancel') return this.cancelOrder(c, ev.externalId, ev.reference, { origin: ctx.origin, topic: ev.topic, payload, replayOfId: ctx.replayOfId });
+    if (!settings.autoCreate && !manual) {
+      await this.events.record({ ...base, kind, outcome: 'SKIPPED', reason: 'Automatic order creation is off', payload, replayable: true, coalesce: true });
+      return { ok: true, action: 'ignored', reason: 'Automatic order creation is off' };
+    }
+    return this.importMappedOrder(c, ev.externalId, ev.map!, ev.reference, { origin: ctx.origin, topic: ev.topic, payload, facts: ev.facts, replayOfId: ctx.replayOfId, quietDuplicates: ctx.quietDuplicates });
+  }
+
+  private classifyShopify(c: ConnectionRow, stored: StoredInbound, settings: ConnectorSettings): Classified {
+    const topic = stored.headers['x-shopify-topic'] ?? '';
+    const order = (stored.body ?? {}) as ShopifyOrder;
+    const externalId = String(order.id ?? '');
+    const reference = order.name ?? null;
+    if (topic === 'orders/create' || topic === 'orders/paid') {
+      return { kind: 'create', topic, externalId, reference, facts: shopifyFacts(order), map: () => mapShopifyOrder(order, { brandId: c.brandId, connectionId: c.id, shopDomain: c.shopDomain, settings }) };
+    }
+    if (topic === 'orders/cancelled') return { kind: 'cancel', topic, externalId, reference };
+    return { kind: 'ignore', topic, externalId, reference, reason: `Topic ${topic || '(none)'} is not handled` };
+  }
+
+  private classifyWoo(c: ConnectionRow, stored: StoredInbound, settings: ConnectorSettings): Classified {
+    const topic = stored.headers['x-wc-webhook-topic'] ?? '';
+    const order = (stored.body ?? {}) as WooOrder;
+    const externalId = String(order.id ?? '');
+    const reference = order.number ? `#${order.number}` : null;
+    const status = order.status ?? '';
+    const wanted = settings.importRules.statuses;
+    if (status === 'cancelled' && (topic === 'order.updated' || topic === 'order.created')) return { kind: 'cancel', topic, externalId, reference };
+    // Without a status rule: new orders, plus updates that move an order to processing / on hold (e.g. once it is paid).
+    if (topic === 'order.created' || (topic === 'order.updated' && (wanted.length ? wanted : ['processing', 'on-hold']).includes(status))) {
+      if (!wanted.length && ['failed', 'pending', 'draft', 'checkout-draft', 'refunded'].includes(status) && order.payment_method !== 'cod') {
+        return { kind: 'ignore', topic, externalId, reference, reason: `Order status ${status} is not ready to ship` };
+      }
+      return { kind: 'create', topic, externalId, reference, facts: wooFacts(order), map: () => mapWooOrder(order, { brandId: c.brandId, connectionId: c.id, shopDomain: c.shopDomain, settings }) };
+    }
+    return { kind: 'ignore', topic, externalId, reference, reason: topic === 'order.updated' ? `Order update (status ${status || 'unknown'}) needs no action` : `Topic ${topic || '(none)'} is not handled` };
+  }
+
+  private classifyMarketplaceEvent(c: ConnectionRow, provider: MarketplaceProvider, stored: StoredInbound, settings: ConnectorSettings): Classified {
+    const event = classifyMarketplace(provider, stored.body, stored.headers);
+    const reference = event.reference ? `${MARKETPLACE_META[provider].refPrefix}-${event.reference}` : null;
+    const body = (stored.body ?? {}) as Record<string, unknown>;
+    const topic = String(stored.headers['x-youcan-topic'] ?? body.event ?? body.event_name ?? body.event_type ?? body.type ?? '').slice(0, 120);
+    if (event.kind === 'ignore') return { kind: 'ignore', topic, externalId: event.externalId ? marketplaceExternalId(provider, event.externalId) : '', reference, reason: event.reason };
+    const externalId = marketplaceExternalId(provider, event.externalId);
+    if (event.kind === 'cancel') return { kind: 'cancel', topic, externalId, reference };
+    return {
+      kind: 'create', topic, externalId, reference, facts: marketplaceFacts(provider, event.order),
+      map: () => mapMarketplaceOrder(provider, event.order, { brandId: c.brandId, connectionId: c.id, shopDomain: c.shopDomain, settings }),
+    };
+  }
+
+  /**
+   * Imports one mapped store order for a connection and logs the event.
+   *
+   * Idempotent: an order that already exists (same external id or store
+   * reference) is reported as a duplicate. Applies the connection's import
+   * rules, turns mapping / business-rule refusals into a logged rejection
+   * (the store still gets a 200), and keeps the connection's status in step
+   * with the log. `mapFn` may throw MappingError.
+   */
+  async importMappedOrder(connection: ConnectionRow, externalId: string, mapFn: () => CreateOrderInput, reference: string | null, ctx: ImportContext = {}): Promise<InboundResult> {
+    const c = connection;
+    const origin = ctx.origin ?? 'WEBHOOK';
+    const base = { connection: c, direction: 'INBOUND' as const, kind: 'order.create', topic: ctx.topic ?? null, origin, externalId: externalId || null, reference, replayOfId: ctx.replayOfId ?? null };
+    const keep = { payload: ctx.payload ?? null, replayable: true };
+    const duplicate = async (o: { id: string; trackingNumber: string } | null): Promise<InboundResult> => {
+      if (!ctx.quietDuplicates) await this.events.record({ ...base, outcome: 'DUPLICATE', orderId: o?.id ?? null, trackingNumber: o?.trackingNumber ?? null, reason: 'This order was already imported', coalesce: true });
+      if (externalId) await this.resolveEarlier(c.id, externalId);
+      return { ok: true, action: 'duplicate', trackingNumber: o?.trackingNumber };
+    };
+
     const existing = externalId ? await this.findImported(c.brandId, externalId, reference) : null;
-    if (existing) return { ok: true, action: 'duplicate', trackingNumber: existing.trackingNumber };
+    if (existing) return duplicate(existing);
     let input: CreateOrderInput;
     try {
-      input = map();
+      input = mapFn();
     } catch (err) {
-      if (err instanceof MappingError) return this.reject(c, reference ?? externalId, `${err.code}: ${err.message}`);
+      if (err instanceof MappingError) return this.reject(c, reference ?? externalId, `${err.code}: ${err.message}`, 'rejected', { ...base, ...keep });
       throw err;
+    }
+    const violation = importRuleViolation(withDefaultSettings(c.settings, c.provider).importRules, ctx.facts, input.paymentMethod as 'COD' | 'PREPAID' | undefined);
+    if (violation) {
+      await this.events.record({ ...base, ...keep, outcome: 'SKIPPED', reason: violation, coalesce: true });
+      return { ok: true, action: 'ignored', reason: violation };
     }
     try {
       const created = await this.intake().create(input, integrationActor(c.brandId, c.provider));
-      await this.db
-        .update(integrationConnections)
-        .set({ lastSyncAt: new Date(), lastError: null, ...(c.status === 'ERROR' ? { status: 'ACTIVE' as const } : {}) })
-        .where(eq(integrationConnections.id, c.id));
+      await this.markHealthy(c);
+      await this.events.record({ ...base, outcome: 'CREATED', orderId: created.id, trackingNumber: created.trackingNumber });
+      if (externalId) await this.resolveEarlier(c.id, externalId);
       return { ok: true, action: 'created', trackingNumber: created.trackingNumber };
     } catch (err) {
-      if (isDuplicateError(err)) {
-        const dup = await this.findImported(c.brandId, externalId, input.brandReference ?? null);
-        return { ok: true, action: 'duplicate', trackingNumber: dup?.trackingNumber };
-      }
+      if (isDuplicateError(err)) return duplicate(await this.findImported(c.brandId, externalId, input.brandReference ?? null));
       // Business-rule refusals (brand not active, zone not served, validation) will not succeed on retry.
-      if (err instanceof DomainError && err.status < 500) return this.reject(c, reference ?? externalId, `${err.code}: ${err.message}`);
+      if (err instanceof DomainError && err.status < 500) return this.reject(c, reference ?? externalId, `${err.code}: ${err.message}`, 'rejected', { ...base, ...keep });
+      await this.events.record({ ...base, ...keep, outcome: 'FAILED', reason: `Could not create the shipment: ${err instanceof Error ? err.message : String(err)}`, coalesce: true });
       throw err;
     }
   }
 
-  private async cancelOrder(c: ConnectionRow, externalId: string, reference: string | null): Promise<InboundResult> {
-    if (!externalId) return { ok: true, action: 'ignored', reason: 'Order id is missing' };
+  private async cancelOrder(c: ConnectionRow, externalId: string, reference: string | null, ctx: ImportContext): Promise<InboundResult> {
+    const base = { connection: c, direction: 'INBOUND' as const, kind: 'order.cancel', topic: ctx.topic ?? null, origin: ctx.origin ?? 'WEBHOOK', externalId: externalId || null, reference, replayOfId: ctx.replayOfId ?? null };
+    if (!externalId) {
+      await this.events.record({ ...base, outcome: 'SKIPPED', reason: 'Order id is missing', coalesce: true });
+      return { ok: true, action: 'ignored', reason: 'Order id is missing' };
+    }
     try {
-      const cancelled = await this.intake().cancelByExternalId(c.brandId, externalId, integrationActor(c.brandId, c.provider), `Cancelled in ${providerLabel(c.provider)}`);
-      await this.db.update(integrationConnections).set({ lastSyncAt: new Date() }).where(eq(integrationConnections.id, c.id));
+      const cancelled = await this.intake().cancelByExternalId(c.brandId, externalId, integrationActor(c.brandId, c.provider), `Cancelled in ${storeLabel(c.provider)}`);
+      const order = await this.findImported(c.brandId, externalId, null);
+      if (cancelled) {
+        await this.db.update(integrationConnections).set({ lastSyncAt: new Date() }).where(eq(integrationConnections.id, c.id));
+        await this.events.record({ ...base, outcome: 'CANCELLED', orderId: order?.id ?? null, trackingNumber: order?.trackingNumber ?? null });
+        // The order is gone from the store: whatever kept it from being imported no longer needs attention.
+        await this.resolveEarlier(c.id, externalId);
+      } else {
+        await this.events.record({
+          ...base, outcome: 'SKIPPED', orderId: order?.id ?? null, trackingNumber: order?.trackingNumber ?? null, coalesce: true,
+          reason: order ? 'The shipment could not be cancelled at this stage (already picked up or finished)' : 'No shipment exists for this store order',
+        });
+        if (!order) await this.resolveEarlier(c.id, externalId);
+      }
       return { ok: true, action: cancelled ? 'cancelled' : 'not_cancelled' };
     } catch (err) {
-      if (err instanceof DomainError && err.status < 500) return this.reject(c, reference ?? externalId, `${err.code}: ${err.message}`, 'not_cancelled');
+      if (err instanceof DomainError && err.status < 500) return this.reject(c, reference ?? externalId, `${err.code}: ${err.message}`, 'not_cancelled', { ...base, payload: ctx.payload ?? null, replayable: true });
       throw err;
     }
   }
 
   /** Records a non-retryable problem on the connection and tells the brand; the store still gets a 200. */
-  private async reject(c: ConnectionRow, reference: string, message: string, action: InboundResult['action'] = 'rejected'): Promise<InboundResult> {
+  private async reject(c: ConnectionRow, reference: string, message: string, action: InboundResult['action'], event: Omit<RecordEventInput, 'outcome' | 'reason'>): Promise<InboundResult> {
     this.log.warn(`${c.provider} ${c.shopDomain} order ${reference}: ${message}`);
-    await this.db.update(integrationConnections).set({ status: 'ERROR', lastError: `${reference}: ${message}`.slice(0, 1000) }).where(eq(integrationConnections.id, c.id));
-    await this.notifications
-      .notifyBrandOwners(c.brandId, 'integration_error', { provider: providerLabel(c.provider), reference, shop: c.shopDomain, error: message.slice(0, 200) }, { data: { connectionId: c.id, link: '/brand/integrations' } })
-      .catch(() => undefined);
+    const logged = await this.events.record({ ...event, outcome: 'REJECTED', reason: message, coalesce: true });
+    // A periodic pull sees the same broken order on every run: once is enough.
+    const repeat = logged.coalesced && event.origin === 'RECONCILE';
+    if (!repeat) {
+      await this.db
+        .update(integrationConnections)
+        .set({ status: c.status === 'PAUSED' ? 'PAUSED' : 'ERROR', lastError: `${reference}: ${message}`.slice(0, 1000) })
+        .where(eq(integrationConnections.id, c.id));
+    }
+    // Someone looking at the result on screen (replay, import now) does not need a notification as well.
+    if (!logged.coalesced && (event.origin ?? 'WEBHOOK') !== 'REPLAY' && event.origin !== 'IMPORT') {
+      await this.notifications
+        .notifyBrandOwners(c.brandId, 'integration_error', { provider: storeLabel(c.provider), reference, shop: c.shopDomain, error: message.slice(0, 200) }, { data: { connectionId: c.id, link: `/brand/integrations/connections/${c.id}` } })
+        .catch(() => undefined);
+    }
     return { ok: false, action, reason: message };
+  }
+
+  /** A success: the connection works. Clears a stale error. */
+  async markHealthy(c: Pick<ConnectionRow, 'id'>) {
+    await this.db.update(integrationConnections).set({ lastSyncAt: new Date(), lastError: null }).where(eq(integrationConnections.id, c.id));
+    await this.db.update(integrationConnections).set({ status: 'ACTIVE' }).where(and(eq(integrationConnections.id, c.id), eq(integrationConnections.status, 'ERROR')));
+  }
+
+  private async resolveSignatureProblems(connectionId: string) {
+    await this.db
+      .update(integrationEvents)
+      .set({ resolvedAt: new Date() })
+      .where(and(eq(integrationEvents.connectionId, connectionId), eq(integrationEvents.kind, 'signature'), eq(integrationEvents.outcome, 'REJECTED'), isNull(integrationEvents.resolvedAt)));
+  }
+
+  /** Earlier events about the same store order that needed attention are settled once the order made it (or was cancelled). */
+  private async resolveEarlier(connectionId: string, externalId: string) {
+    await this.db
+      .update(integrationEvents)
+      .set({ resolvedAt: new Date() })
+      .where(
+        and(
+          eq(integrationEvents.connectionId, connectionId),
+          eq(integrationEvents.externalId, externalId),
+          eq(integrationEvents.direction, 'INBOUND'),
+          inArray(integrationEvents.outcome, ['REJECTED', 'FAILED', 'SKIPPED']),
+          isNull(integrationEvents.resolvedAt),
+        ),
+      );
+  }
+
+  /**
+   * Runs a stored inbound event through the import path again. Used for
+   * events that were rejected, failed or skipped — after the merchant fixed
+   * the cause (address in the store, zone coverage, a paused connection …).
+   */
+  async replayInbound(p: Principal, e: EventRow, meta: RequestMetaInfo) {
+    if (e.direction !== 'INBOUND') throw new DomainError('NOT_REPLAYABLE', 'Only store events can be replayed here', HttpStatus.CONFLICT);
+    if (e.resolvedAt) throw new DomainError('NOT_REPLAYABLE', 'This event has already been dealt with', HttpStatus.CONFLICT);
+    if (!e.replayable || !e.payload) throw new DomainError('NOT_REPLAYABLE', 'The data of this event is no longer stored, so it cannot be replayed', HttpStatus.CONFLICT);
+    const c = await this.loadRaw(e.connectionId);
+    const stored = e.payload as unknown as StoredInbound;
+    let result: InboundResult;
+    try {
+      result = await this.process(c, { headers: stored.headers ?? {}, body: stored.body }, { origin: 'REPLAY', replayOfId: e.id });
+    } catch (err) {
+      result = { ok: false, action: 'rejected', reason: err instanceof Error ? err.message : String(err) };
+    }
+    const settled = ['created', 'duplicate', 'cancelled'].includes(result.action);
+    await this.events.update(e.id, { replayedAt: new Date(), ...(settled ? { resolvedAt: new Date() } : {}) });
+    await this.audit.record(p, { action: 'integration.replay_event', entity: 'IntegrationConnection', entityId: c.id, after: { eventId: e.id, reference: e.reference, result: result.action } }, meta);
+    const after = await this.events.byId(e.id);
+    return { result, event: after ? presentEvent(after, false) : null };
   }
 
   private async findImported(brandId: string, externalId: string, reference: string | null) {
@@ -322,68 +576,23 @@ export class IntegrationsService {
     return row ?? null;
   }
 
+  /** Which of these store order ids already have a shipment (one query for a whole page of a pull). */
+  async importedExternalIds(brandId: string, externalIds: string[]): Promise<Set<string>> {
+    if (!externalIds.length) return new Set();
+    const rows = await this.db.select({ externalId: orders.externalId }).from(orders).where(and(eq(orders.brandId, brandId), inArray(orders.externalId, externalIds)));
+    return new Set(rows.map((r) => r.externalId).filter((v): v is string => !!v));
+  }
+
   private async inboundConnection(id: string, provider: ConnectorProvider) {
     const [c] = await this.db.select().from(integrationConnections).where(and(eq(integrationConnections.id, id), eq(integrationConnections.provider, provider))).limit(1);
     if (!c) throw notFound('Integration', id);
     return c;
   }
 
-  // ------------------------------------------------------------- outbound
-
-  /**
-   * Shopify fulfillment for a delivered order (fulfillment-orders API,
-   * 2024-10). Never throws; failures are recorded on the connection.
-   */
-  async syncShopifyFulfillment(orderId: string): Promise<'skipped' | 'fulfilled' | 'failed'> {
-    const [o] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
-    if (!o || o.source !== 'SHOPIFY' || !o.externalId) return 'skipped';
-    const meta = (o.metadata?.integration ?? null) as { connectionId?: string } | null;
-    const [c] = await this.db
-      .select()
-      .from(integrationConnections)
-      .where(
-        meta?.connectionId
-          ? eq(integrationConnections.id, meta.connectionId)
-          : and(eq(integrationConnections.brandId, o.brandId), eq(integrationConnections.provider, 'SHOPIFY')),
-      )
-      .limit(1);
-    if (!c || c.brandId !== o.brandId || c.status === 'PAUSED') return 'skipped';
-    const creds = this.credentials(c);
-    if (!creds.accessToken) return 'skipped';
-    const base = `https://${c.shopDomain}/admin/api/${SHOPIFY_API_VERSION}`;
-    const headers = { 'X-Shopify-Access-Token': creds.accessToken, 'Content-Type': 'application/json', Accept: 'application/json' };
-    try {
-      const fo = await fetchWithTimeout(`${base}/orders/${encodeURIComponent(o.externalId)}/fulfillment_orders.json`, { headers });
-      if (!fo.ok) throw new Error(`fulfillment_orders ${fo.status}: ${snippet(fo.text, 200)}`);
-      const open = ((fo.json as { fulfillment_orders?: Array<{ id: number; status: string }> } | null)?.fulfillment_orders ?? []).filter((f) =>
-        ['open', 'in_progress', 'scheduled'].includes(f.status),
-      );
-      if (!open.length) return 'skipped'; // already fulfilled in Shopify
-      const res = await fetchWithTimeout(`${base}/fulfillments.json`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          fulfillment: {
-            line_items_by_fulfillment_order: open.map((f) => ({ fulfillment_order_id: f.id })),
-            tracking_info: { company: 'GoTurtle', number: o.trackingNumber, url: `${config.appUrl}/t/${o.trackingNumber}` },
-            notify_customer: false,
-          },
-        }),
-      });
-      if (!res.ok) throw new Error(`fulfillments ${res.status}: ${snippet(res.text, 200)}`);
-      await this.db.update(integrationConnections).set({ lastSyncAt: new Date() }).where(eq(integrationConnections.id, c.id));
-      return 'fulfilled';
-    } catch (err) {
-      const message = `Fulfillment for ${o.brandReference ?? o.trackingNumber} failed: ${err instanceof Error ? err.message : String(err)}`;
-      this.log.warn(message);
-      await this.db.update(integrationConnections).set({ status: 'ERROR', lastError: message.slice(0, 1000) }).where(eq(integrationConnections.id, c.id)).catch(() => undefined);
-      return 'failed';
-    }
-  }
-
   // ------------------------------------------------------------- helpers
 
-  private async load(p: Principal, id: string) {
+  /** Connection the caller may see (brand users: their own brand). */
+  async load(p: Principal, id: string): Promise<ConnectionRow> {
     const scope = brandScope(p);
     const [c] = await this.db
       .select()
@@ -394,20 +603,10 @@ export class IntegrationsService {
     return c;
   }
 
-  private async loadRaw(id: string) {
+  async loadRaw(id: string): Promise<ConnectionRow> {
     const [c] = await this.db.select().from(integrationConnections).where(eq(integrationConnections.id, id)).limit(1);
     if (!c) throw notFound('Integration', id);
     return c;
-  }
-
-  private credentials(c: ConnectionRow): ConnectorCredentials {
-    if (!c.credentials) return {};
-    try {
-      return decryptJson<ConnectorCredentials>(c.credentials);
-    } catch {
-      this.log.error(`credentials of integration ${c.id} cannot be decrypted (ENCRYPTION_KEY changed?)`);
-      return {};
-    }
   }
 
   private async domain(provider: ConnectorProvider, input: string) {
@@ -431,8 +630,8 @@ export class IntegrationsService {
     return d;
   }
 
-  private async settings(brandId: string, dto: IntegrationSettingsDto | undefined, current: ConnectorSettings): Promise<ConnectorSettings> {
-    const next: ConnectorSettings = { ...current };
+  private async settings(brandId: string, provider: string, dto: IntegrationSettingsDto | undefined, current: ConnectorSettings): Promise<ConnectorSettings> {
+    const next: ConnectorSettings = { ...current, importRules: { ...current.importRules }, syncBack: { ...current.syncBack, map: { ...current.syncBack.map } } };
     if (!dto) return next;
     if (dto.autoCreate !== undefined) next.autoCreate = dto.autoCreate;
     if (dto.defaultServiceLevel !== undefined) next.defaultServiceLevel = dto.defaultServiceLevel;
@@ -449,36 +648,96 @@ export class IntegrationsService {
       }
       next.pickupLocationId = dto.pickupLocationId;
     }
+    if (dto.importRules) {
+      const r = dto.importRules;
+      if (r.payment !== undefined) next.importRules.payment = r.payment;
+      if (r.skipUnpaid !== undefined) next.importRules.skipUnpaid = r.skipUnpaid;
+      if (r.statuses !== undefined) next.importRules.statuses = [...new Set(r.statuses.map((s) => s.trim().toLowerCase()).filter(Boolean))];
+    }
+    if (dto.syncBack) {
+      const s = dto.syncBack;
+      const caps = capabilitiesOf(provider);
+      if (s.enabled !== undefined) {
+        if (s.enabled && !caps.syncBack) throw new DomainError('SYNC_NOT_SUPPORTED', `Status updates to ${storeLabel(provider)} are not available`, HttpStatus.BAD_REQUEST);
+        next.syncBack.enabled = s.enabled;
+      }
+      if (s.notifyCustomer !== undefined) next.syncBack.notifyCustomer = s.notifyCustomer;
+      if (s.map) {
+        for (const [event, action] of Object.entries(s.map)) {
+          if (!(SYNC_EVENTS as readonly string[]).includes(event)) throw new DomainError('INVALID_SYNC_MAP', `${event} is not a status that can be sent to the store`, HttpStatus.BAD_REQUEST);
+          const value = String(action ?? '').trim();
+          if (!isValidSyncAction(provider, value)) throw new DomainError('INVALID_SYNC_MAP', `"${value}" is not something ${storeLabel(provider)} can be told for ${event}`, HttpStatus.BAD_REQUEST);
+          next.syncBack.map[event as (typeof SYNC_EVENTS)[number]] = value;
+        }
+      }
+    }
+    if (dto.reconcile !== undefined) {
+      if (dto.reconcile && !capabilitiesOf(provider).importOrders) throw new DomainError('IMPORT_NOT_SUPPORTED', `Pulling orders from ${storeLabel(provider)} is not available`, HttpStatus.BAD_REQUEST);
+      next.reconcile = dto.reconcile;
+    }
     return next;
   }
 
+  private async presentWithHealth(c: ConnectionRow, withSecret: boolean) {
+    const health = await this.events.health([c.id]);
+    return this.present(c, withSecret, health.get(c.id));
+  }
+
   /** Connection for the API: no credentials; inbound secret only for the brand owner. */
-  private present(c: ConnectionRow, withSecret: boolean) {
-    const creds = this.credentials(c);
-    const slug = isMarketplace(c.provider) ? MARKETPLACE_META[c.provider].slug : c.provider === 'SHOPIFY' ? 'shopify' : 'woocommerce';
+  present(c: ConnectionRow, withSecret: boolean, health?: ConnectionHealth) {
+    const creds = this.clients.credentials(c);
+    const webhooks = this.webhooks.summary(c);
     return {
       id: c.id,
       brandId: c.brandId,
       provider: c.provider,
       shopDomain: c.shopDomain,
       status: c.status,
-      settings: withDefaultSettings(c.settings),
-      credentialsSet: Object.fromEntries(Object.entries(creds).map(([k, v]) => [k, !!v])),
-      webhookUrl: `${config.appUrl}/api/v1/integrations/${slug}/${c.id}/orders`,
+      settings: withDefaultSettings(c.settings, c.provider),
+      credentialsSet: Object.fromEntries(Object.entries(creds).filter(([k]) => k !== 'accessTokenExpiresAt').map(([k, v]) => [k, !!v])),
+      webhookUrl: webhookUrlOf(c),
       inboundSecret: withSecret ? c.inboundSecret : undefined,
+      capabilities: { ...capabilitiesOf(c.provider), apiCredentials: this.clients.hasApiCredentials(c) },
+      webhooks: { supported: webhooks.supported, registered: webhooks.registered, registeredAt: webhooks.registeredAt, blocker: webhooks.blocker },
+      health: health ?? null,
       lastSyncAt: c.lastSyncAt,
+      lastEventAt: c.lastEventAt,
+      lastReconcileAt: c.lastReconcileAt,
       lastError: c.lastError,
       createdAt: c.createdAt,
       updatedAt: c.updatedAt,
     };
   }
+
+  /** What each platform supports, for the portal (catalog, settings forms). */
+  meta() {
+    return {
+      syncEvents: SYNC_EVENTS,
+      providers: Object.entries(SYNC_ACTIONS).map(([provider, cat]) => ({
+        provider,
+        label: storeLabel(provider),
+        capabilities: capabilitiesOf(provider),
+        syncActions: cat.actions,
+        allowCustomSyncAction: cat.allowCustom,
+        syncDefaults: cat.defaults,
+        importStatuses: IMPORT_STATUS_HINTS[provider] ?? [],
+        reportsPaid: provider === 'SHOPIFY' || provider === 'WOOCOMMERCE',
+      })),
+    };
+  }
 }
 
-function providerLabel(provider: string): string {
-  return isMarketplace(provider) ? MARKETPLACE_META[provider].label : provider === 'SHOPIFY' ? 'Shopify' : 'WooCommerce';
-}
+/** The store statuses offered in the import-rule picker (the platforms' own names; other values can be typed). */
+const IMPORT_STATUS_HINTS: Record<string, string[]> = {
+  SHOPIFY: ['pending', 'authorized', 'paid', 'partially_paid'],
+  WOOCOMMERCE: ['pending', 'processing', 'on-hold', 'completed'],
+  SALLA: ['payment_pending', 'under_review', 'in_progress', 'completed'],
+  ZID: ['new', 'preparing', 'ready'],
+  YOUCAN: [],
+  EASYORDERS: ['pending', 'confirmed', 'pending_payment', 'paid', 'processing'],
+};
 
-function header(headers: Record<string, string | string[] | undefined>, name: string): string | undefined {
+function header(headers: RawHeaders, name: string): string | undefined {
   const v = headers[name];
   return Array.isArray(v) ? v[0] : v;
 }
