@@ -82,7 +82,11 @@ export class PluginPackageService {
   info(): PluginInfo {
     const src = this.source();
     const head = readFileSync(src.mainFile, 'utf8').slice(0, 4000);
-    const field = (label: string) => new RegExp(`^[ \\t/*#@]*${label}:\\s*(.+)$`, 'mi').exec(head)?.[1].trim() ?? null;
+    // "Tested up to" lives in readme.txt (WordPress convention); everything else is in the plugin header.
+    const readmePath = join(src.dir, 'readme.txt');
+    const readme = existsSync(readmePath) ? readFileSync(readmePath, 'utf8').slice(0, 2000) : '';
+    const pattern = (label: string) => new RegExp(`^[ \\t/*#@]*${label}:\\s*(.+)$`, 'mi');
+    const field = (label: string) => (pattern(label).exec(head) ?? pattern(label).exec(readme))?.[1].trim() ?? null;
     const version = field('Version');
     if (!version) throw new DomainError('PLUGIN_UNAVAILABLE', 'The plugin package has no version header', HttpStatus.SERVICE_UNAVAILABLE);
     return {

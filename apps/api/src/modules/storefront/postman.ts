@@ -173,7 +173,7 @@ function toItem(op: Op, spec: Json) {
     name: op.name,
     request: {
       method: op.method.toUpperCase(),
-      description: String(spec.summary ?? ''),
+      description: String(spec.summary || op.name),
       header,
       ...(op.auth ? { auth: { type: 'noauth' } } : {}),
       ...(op.body ? { body: { mode: 'raw', raw: JSON.stringify(op.body, null, 2), options: { raw: { language: 'json' } } } } : {}),

@@ -23,6 +23,15 @@ export function storefrontCrossOrigin(req: Request, res: Response, next: NextFun
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.removeHeader('Access-Control-Allow-Credentials');
+  // The portal CORS (when CORS_ORIGINS is set) runs later and would add `Allow-Credentials: true`
+  // or narrow the origin: on these routes the answer stays "anyone, without credentials".
+  const set = res.setHeader.bind(res);
+  res.setHeader = ((name: string, value: number | string | readonly string[]) => {
+    const lower = name.toLowerCase();
+    if (lower === 'access-control-allow-credentials') return res;
+    if (lower === 'access-control-allow-origin') return set(name, '*');
+    return set(name, value);
+  }) as typeof res.setHeader;
   if (isApi) {
     res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Publishable-Key');

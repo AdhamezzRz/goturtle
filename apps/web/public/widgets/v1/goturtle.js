@@ -15,6 +15,7 @@
  * Options (attributes on the script tag or the container):
  *   data-lang="ar|en"          default: the page language (<html lang>), Arabic when unknown
  *   data-theme="light|dark|auto"  default: light
+ *   data-accent="#00804C"      your brand colour (same as setting --gt-accent)
  *   data-key="gt_pk_…"         fee widget: your publishable key
  *   data-tracking-number="…"   tracking widget: look this number up straight away
  *   data-param="tracking"      tracking widget: read the number from this URL query parameter
@@ -329,6 +330,8 @@
     while (root.firstChild) root.removeChild(root.firstChild);
     applyStyles(root);
     host.setAttribute('data-gt-theme', theme(host));
+    var accent = option(host, 'accent', '');
+    if (accent && host.style) host.style.setProperty('--gt-accent', accent);
     var card = el('section', { class: 'card', dir: lang === 'ar' ? 'rtl' : 'ltr', lang: lang });
     var headingId = nextId('h');
     card.setAttribute('aria-labelledby', headingId);

@@ -106,7 +106,7 @@ registerDictionary({
   'brand.int.wd.accent': { en: 'Your colour', ar: 'لونك' },
   'brand.int.wd.useKey': { en: 'Website key', ar: 'مفتاح الموقع' },
   'brand.int.wd.needKey': { en: 'Create a website key above to preview the fee calculator.', ar: 'اعمل مفتاح موقع من فوق عشان تشوف حاسبة المصاريف.' },
-  'brand.int.wd.sample': { en: 'Try a tracking number', ar: 'جرّب رقم تتبع' },
+  'brand.int.wd.sample': { en: 'The preview shows your most recent order.', ar: 'المعاينة بتعرض آخر طلب عندك.' },
   'brand.int.wd.code': { en: 'Paste this where the widget should appear', ar: 'الصق ده في المكان اللي عايز الأداة تظهر فيه' },
   'brand.int.wd.codeHint': { en: 'Works on any website: WordPress, Shopify, or plain HTML. It sets no cookies.', ar: 'بيشتغل على أي موقع: ووردبريس، شوبيفاي، أو HTML عادي. ومش بيحط كوكيز.' },
   'brand.int.wd.originNote': { en: 'The fee calculator only answers on the websites listed in the key. Add your site address to the key first.', ar: 'حاسبة المصاريف بترد بس على المواقع المكتوبة في المفتاح. ضيف عنوان موقعك للمفتاح الأول.' },

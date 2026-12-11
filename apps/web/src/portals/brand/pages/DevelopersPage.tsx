@@ -19,6 +19,7 @@ import type { ApiKey, Integration, WebhookDelivery, WebhookEndpoint } from '../c
 import './i18n';
 import { MarketplaceConnectors } from '@/features/intake/connectors/MarketplaceConnectors';
 import { KeyRotationCard } from '@/features/security/brand/KeyRotationCard'; // v1.2 security
+import { IntegrationLinks } from './integrations/IntegrationLinks';
 
 type Tab = 'keys' | 'webhooks' | 'stores' | 'marketplaces' | 'docs';
 
@@ -596,6 +597,7 @@ function QuickStart() {
   const s = snippets(`${window.location.origin}/api/v1`);
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 [&>*]:min-w-0">
+      <IntegrationLinks className="xl:col-span-2" />
       <Card>
         <SectionTitle icon={<KeyRound />} title={t('brand.dev.qsCreate')} subtitle={t('brand.dev.qsCreateHint')} />
         <LangTabs tabs={s.create} />
