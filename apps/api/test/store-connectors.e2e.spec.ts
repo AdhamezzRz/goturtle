@@ -134,6 +134,9 @@ describe('Store connectors (e2e)', () => {
       expect((await sendShopify(conn, conn.inboundSecret, order)).body).toMatchObject({ action: 'duplicate' });
       expect((await sendShopify(conn, conn.inboundSecret, order)).body).toMatchObject({ action: 'duplicate' });
       expect((await sendShopify(conn, conn.inboundSecret, order, 'orders/create', 'bm90LXRoZS1zaWduYXR1cmU=')).status).toBe(401);
+      // A failed security check asks for attention until the store proves it has the right secret again.
+      expect((await owner.get(`${API}/integrations/events`).query({ connectionId: conn.id, attention: 'true' })).body.data).toHaveLength(1);
+      expect((await owner.get(`${API}/integrations/${conn.id}`)).body.health.attention).toBe(1);
       expect((await sendShopify(conn, conn.inboundSecret, order, 'orders/fulfilled')).body).toMatchObject({ action: 'ignored' });
 
       const created = await orderByExternalId(String(order.id));
@@ -149,6 +152,8 @@ describe('Store connectors (e2e)', () => {
       // A failed signature check is logged, but the unverified body is not kept.
       expect(by('signature', 'REJECTED')).toMatchObject({ hasPayload: false, replayable: false });
       expect(by('signature', 'REJECTED').reason).toMatch(/signature/i);
+      // ...and it stops asking for attention once a correctly signed webhook arrives.
+      expect(by('signature', 'REJECTED').resolvedAt).toBeTruthy();
       expect(by('event', 'SKIPPED').reason).toContain('orders/fulfilled');
       // Orders that became shipments do not keep their payload.
       expect(by('order.create', 'CREATED').hasPayload).toBe(false);
@@ -158,11 +163,11 @@ describe('Store connectors (e2e)', () => {
       expect(rejected.body.data.map((r: any) => r.outcome)).toEqual(['REJECTED']);
       const search = await owner.get(`${API}/integrations/events`).query({ connectionId: conn.id, q: order.name.slice(1) });
       expect(search.body.data.length).toBeGreaterThanOrEqual(2);
-      expect((await owner.get(`${API}/integrations/events`).query({ connectionId: conn.id, attention: 'true' })).body.data).toHaveLength(1);
+      expect((await owner.get(`${API}/integrations/events`).query({ connectionId: conn.id, attention: 'true' })).body.data).toHaveLength(0);
 
       // Health on the connection matches the log.
       const detail = await owner.get(`${API}/integrations/${conn.id}`);
-      expect(detail.body.health).toMatchObject({ attention: 1, inbound: { CREATED: 1, DUPLICATE: 1, REJECTED: 1, SKIPPED: 1 } });
+      expect(detail.body.health).toMatchObject({ attention: 0, inbound: { CREATED: 1, DUPLICATE: 1, REJECTED: 1, SKIPPED: 1 } });
       expect(detail.body.lastEventAt).toBeTruthy();
       expect(detail.body.capabilities).toMatchObject({ syncBack: true, importOrders: true, autoWebhooks: true, apiCredentials: false });
 

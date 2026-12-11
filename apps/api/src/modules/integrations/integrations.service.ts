@@ -340,6 +340,8 @@ export class IntegrationsService {
   /** One verified store event (live, pulled or replayed) → the import path, with an event-log entry whatever happens. */
   async process(c: ConnectionRow, stored: StoredInbound, ctx: { origin: EventOrigin; replayOfId: string | null; quietDuplicates?: boolean }): Promise<InboundResult> {
     const settings = withDefaultSettings(c.settings, c.provider);
+    // A webhook that passed the signature check proves the secret is right again: earlier signature failures are settled.
+    if (ctx.origin === 'WEBHOOK') await this.resolveSignatureProblems(c.id);
     let ev: Classified;
     if (c.provider === 'SHOPIFY') ev = this.classifyShopify(c, stored, settings);
     else if (c.provider === 'WOOCOMMERCE') ev = this.classifyWoo(c, stored, settings);
@@ -516,6 +518,13 @@ export class IntegrationsService {
   async markHealthy(c: Pick<ConnectionRow, 'id'>) {
     await this.db.update(integrationConnections).set({ lastSyncAt: new Date(), lastError: null }).where(eq(integrationConnections.id, c.id));
     await this.db.update(integrationConnections).set({ status: 'ACTIVE' }).where(and(eq(integrationConnections.id, c.id), eq(integrationConnections.status, 'ERROR')));
+  }
+
+  private async resolveSignatureProblems(connectionId: string) {
+    await this.db
+      .update(integrationEvents)
+      .set({ resolvedAt: new Date() })
+      .where(and(eq(integrationEvents.connectionId, connectionId), eq(integrationEvents.kind, 'signature'), eq(integrationEvents.outcome, 'REJECTED'), isNull(integrationEvents.resolvedAt)));
   }
 
   /** Earlier events about the same store order that needed attention are settled once the order made it (or was cancelled). */
