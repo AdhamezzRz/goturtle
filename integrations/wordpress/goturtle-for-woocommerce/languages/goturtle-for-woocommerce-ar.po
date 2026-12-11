@@ -14,12 +14,12 @@ msgstr ""
 #. Plugin Name of the plugin
 #: goturtle-for-woocommerce.php:3
 msgid "GoTurtle for WooCommerce"
-msgstr "جو ترتل لووكومرس"
+msgstr "جو تيرتل لووكومرس"
 
 #. Description of the plugin
 #: goturtle-for-woocommerce.php:4
 msgid "Ship WooCommerce orders with GoTurtle: orders are sent automatically, tracking and delivery status come back to the order, labels print from wp-admin and customers get a live tracking link."
-msgstr "اشحن طلبات ووكومرس مع جو ترتل: الطلبات تُرسل تلقائيًا، ورقم التتبع وحالة التوصيل يظهران على الطلب، والبوليصة تُطبع من لوحة التحكم، والعميل يصله رابط تتبع مباشر."
+msgstr "اشحن طلبات ووكومرس مع جو تيرتل: الطلبات تُرسل تلقائيًا، ورقم التتبع وحالة التوصيل يظهران على الطلب، والبوليصة تُطبع من لوحة التحكم، والعميل يصله رابط تتبع مباشر."
 
 #. Author of the plugin
 #: goturtle-for-woocommerce.php:9
@@ -27,11 +27,11 @@ msgstr "اشحن طلبات ووكومرس مع جو ترتل: الطلبات ت
 #: includes/class-goturtle-wc-admin.php:824
 #: includes/class-goturtle-wc-admin.php:828
 msgid "GoTurtle"
-msgstr "جو ترتل"
+msgstr "جو تيرتل"
 
 #: goturtle-for-woocommerce.php:74
 msgid "GoTurtle for WooCommerce needs WooCommerce to be installed and active."
-msgstr "إضافة جو ترتل لووكومرس تحتاج أن تكون إضافة ووكومرس مثبّتة ومفعّلة."
+msgstr "إضافة جو تيرتل لووكومرس تحتاج أن تكون إضافة ووكومرس مثبّتة ومفعّلة."
 
 #: includes/class-goturtle-wc-admin.php:64
 #: includes/class-goturtle-wc-admin.php:269
@@ -40,7 +40,7 @@ msgstr "إضافة جو ترتل لووكومرس تحتاج أن تكون إض�
 #: includes/class-goturtle-wc-shipping-method.php:32
 #: includes/class-goturtle-wc-shipping-method.php:45
 msgid "GoTurtle delivery"
-msgstr "توصيل جو ترتل"
+msgstr "توصيل جو تيرتل"
 
 #: includes/class-goturtle-wc-admin.php:94
 msgid "Settings"
@@ -61,29 +61,29 @@ msgstr "ليست لديك صلاحية لتنفيذ هذا الإجراء."
 
 #: includes/class-goturtle-wc-admin.php:190
 msgid "Paste your GoTurtle API key first."
-msgstr "الصق مفتاح API الخاص بجو ترتل أولًا."
+msgstr "الصق مفتاح API الخاص بجو تيرتل أولًا."
 
 #. translators: %s: brand name in GoTurtle.
 #: includes/class-goturtle-wc-admin.php:212
 #, php-format
 msgid "Connected to GoTurtle as \"%s\"."
-msgstr "تم الاتصال بجو ترتل باسم «%s»."
+msgstr "تم الاتصال بجو تيرتل باسم «%s»."
 
 #. translators: %s: comma separated permission names.
 #: includes/class-goturtle-wc-admin.php:220
 #, php-format
 msgid "This key is missing permissions: %s. Create a key with all three in the GoTurtle Brand portal."
-msgstr "هذا المفتاح تنقصه الصلاحيات: %s. أنشئ مفتاحًا يحمل الصلاحيات الثلاث من بوابة البراند في جو ترتل."
+msgstr "هذا المفتاح تنقصه الصلاحيات: %s. أنشئ مفتاحًا يحمل الصلاحيات الثلاث من بوابة البراند في جو تيرتل."
 
 #: includes/class-goturtle-wc-admin.php:225
 msgid "Status updates: GoTurtle will notify this store automatically."
-msgstr "تحديثات الحالة: جو ترتل سيُبلغ هذا المتجر تلقائيًا."
+msgstr "تحديثات الحالة: جو تيرتل سيُبلغ هذا المتجر تلقائيًا."
 
 #. translators: %s: reason.
 #: includes/class-goturtle-wc-admin.php:230
 #, php-format
 msgid "Status updates could not be switched on (%s). The store will still check GoTurtle every hour."
-msgstr "تعذّر تفعيل تحديثات الحالة (%s). سيواصل المتجر مراجعة جو ترتل كل ساعة."
+msgstr "تعذّر تفعيل تحديثات الحالة (%s). سيواصل المتجر مراجعة جو تيرتل كل ساعة."
 
 #: includes/class-goturtle-wc-admin.php:231
 #: includes/class-goturtle-wc-admin.php:295
@@ -100,13 +100,13 @@ msgstr "لم يتم الربط بعد"
 
 #: includes/class-goturtle-wc-admin.php:275
 msgid "Create an API key in the GoTurtle Brand portal (Integrations → WordPress), paste it below and save."
-msgstr "أنشئ مفتاح API من بوابة البراند في جو ترتل (الربط ← ووردبريس)، ثم الصقه بالأسفل واحفظ."
+msgstr "أنشئ مفتاح API من بوابة البراند في جو تيرتل (الربط ← ووردبريس)، ثم الصقه بالأسفل واحفظ."
 
 #. translators: %s: brand name in GoTurtle.
 #: includes/class-goturtle-wc-admin.php:280
 #, php-format
 msgid "Connected to GoTurtle as \"%s\""
-msgstr "متصل بجو ترتل باسم «%s»"
+msgstr "متصل بجو تيرتل باسم «%s»"
 
 #: includes/class-goturtle-wc-admin.php:287
 msgid "Status updates arrive automatically."
@@ -122,7 +122,7 @@ msgstr "آخر تحديث وصل منذ %s."
 #: includes/class-goturtle-wc-admin.php:295
 #, php-format
 msgid "Automatic status updates are off (%s). The store checks GoTurtle every hour instead."
-msgstr "تحديثات الحالة التلقائية متوقفة (%s). المتجر يراجع جو ترتل كل ساعة بدلًا منها."
+msgstr "تحديثات الحالة التلقائية متوقفة (%s). المتجر يراجع جو تيرتل كل ساعة بدلًا منها."
 
 #. translators: %s: comma separated permission names.
 #: includes/class-goturtle-wc-admin.php:303
@@ -132,7 +132,7 @@ msgstr "مفتاح API تنقصه الصلاحيات: %s."
 
 #: includes/class-goturtle-wc-admin.php:312
 msgid "GoTurtle could not be reached with these settings"
-msgstr "تعذّر الوصول إلى جو ترتل بهذه الإعدادات"
+msgstr "تعذّر الوصول إلى جو تيرتل بهذه الإعدادات"
 
 #: includes/class-goturtle-wc-admin.php:320
 msgid "Connection"
@@ -140,11 +140,11 @@ msgstr "الربط"
 
 #: includes/class-goturtle-wc-admin.php:323
 msgid "GoTurtle address"
-msgstr "عنوان جو ترتل"
+msgstr "عنوان جو تيرتل"
 
 #: includes/class-goturtle-wc-admin.php:326
 msgid "The address you open the GoTurtle portal on. Change it only if GoTurtle asked you to."
-msgstr "العنوان الذي تفتح عليه بوابة جو ترتل. لا تغيّره إلا إذا طلب منك فريق جو ترتل ذلك."
+msgstr "العنوان الذي تفتح عليه بوابة جو تيرتل. لا تغيّره إلا إذا طلب منك فريق جو تيرتل ذلك."
 
 #: includes/class-goturtle-wc-admin.php:330
 msgid "API key"
@@ -172,7 +172,7 @@ msgstr "عنوان استقبال تحديثات الحالة"
 
 #: includes/class-goturtle-wc-admin.php:345
 msgid "Registered in GoTurtle for you when the store connects. It must be reachable from the internet."
-msgstr "يُسجَّل في جو ترتل تلقائيًا عند ربط المتجر. يجب أن يكون متاحًا من الإنترنت."
+msgstr "يُسجَّل في جو تيرتل تلقائيًا عند ربط المتجر. يجب أن يكون متاحًا من الإنترنت."
 
 #: includes/class-goturtle-wc-admin.php:350
 msgid "Sending orders"
@@ -185,11 +185,11 @@ msgstr "الإرسال التلقائي"
 
 #: includes/class-goturtle-wc-admin.php:357
 msgid "Create the GoTurtle shipment when an order reaches one of these statuses:"
-msgstr "إنشاء شحنة جو ترتل عندما يصل الطلب إلى إحدى هذه الحالات:"
+msgstr "إنشاء شحنة جو تيرتل عندما يصل الطلب إلى إحدى هذه الحالات:"
 
 #: includes/class-goturtle-wc-admin.php:369
 msgid "With this off, use \"Send to GoTurtle\" on an order or in the bulk actions of the orders list."
-msgstr "عند إيقاف هذا الخيار، استخدم «إرسال إلى جو ترتل» من صفحة الطلب أو من الإجراءات الجماعية في قائمة الطلبات."
+msgstr "عند إيقاف هذا الخيار، استخدم «إرسال إلى جو تيرتل» من صفحة الطلب أو من الإجراءات الجماعية في قائمة الطلبات."
 
 #: includes/class-goturtle-wc-admin.php:374
 msgid "Delivery service"
@@ -226,7 +226,7 @@ msgstr "الطلبات الملغاة"
 
 #: includes/class-goturtle-wc-admin.php:407
 msgid "Cancel the GoTurtle shipment when the order is cancelled here (possible until the courier picks it up)"
-msgstr "إلغاء شحنة جو ترتل عند إلغاء الطلب هنا (ممكن حتى يستلمها المندوب)"
+msgstr "إلغاء شحنة جو تيرتل عند إلغاء الطلب هنا (ممكن حتى يستلمها المندوب)"
 
 #: includes/class-goturtle-wc-admin.php:411
 msgid "Order status"
@@ -258,7 +258,7 @@ msgstr "رسوم التوصيل عند إتمام الطلب"
 
 #: includes/class-goturtle-wc-admin.php:439
 msgid "To charge the live GoTurtle fee, add the \"GoTurtle delivery\" method to a shipping zone."
-msgstr "لتحصيل رسوم جو ترتل الفعلية، أضف طريقة «توصيل جو ترتل» إلى إحدى مناطق الشحن."
+msgstr "لتحصيل رسوم جو تيرتل الفعلية، أضف طريقة «توصيل جو تيرتل» إلى إحدى مناطق الشحن."
 
 #: includes/class-goturtle-wc-admin.php:439
 msgid "Open shipping zones"
@@ -266,7 +266,7 @@ msgstr "فتح مناطق الشحن"
 
 #: includes/class-goturtle-wc-admin.php:500
 msgid "GoTurtle for WooCommerce is almost ready: add your API key to start sending orders."
-msgstr "إضافة جو ترتل لووكومرس شبه جاهزة: أضف مفتاح API لبدء إرسال الطلبات."
+msgstr "إضافة جو تيرتل لووكومرس شبه جاهزة: أضف مفتاح API لبدء إرسال الطلبات."
 
 #: includes/class-goturtle-wc-admin.php:500
 #: includes/class-goturtle-wc-admin.php:570
@@ -277,7 +277,7 @@ msgstr "فتح الإعدادات"
 #: includes/class-goturtle-wc-admin.php:506
 #, php-format
 msgid "GoTurtle for WooCommerce %1$s is available (you have %2$s). Download it, then upload it in Plugins → Add New → Upload Plugin and choose \"Replace current\"."
-msgstr "الإصدار %1$s من إضافة جو ترتل لووكومرس متاح (لديك الإصدار %2$s). نزّله ثم ارفعه من إضافات ← أضف جديد ← رفع إضافة، واختر «استبدال الحالية»."
+msgstr "الإصدار %1$s من إضافة جو تيرتل لووكومرس متاح (لديك الإصدار %2$s). نزّله ثم ارفعه من إضافات ← أضف جديد ← رفع إضافة، واختر «استبدال الحالية»."
 
 #: includes/class-goturtle-wc-admin.php:508
 msgid "Download"
@@ -285,7 +285,7 @@ msgstr "تنزيل"
 
 #: includes/class-goturtle-wc-admin.php:570
 msgid "Add your GoTurtle API key to start shipping."
-msgstr "أضف مفتاح API الخاص بجو ترتل لبدء الشحن."
+msgstr "أضف مفتاح API الخاص بجو تيرتل لبدء الشحن."
 
 #: includes/class-goturtle-wc-admin.php:576
 msgid "Tracking number"
@@ -316,7 +316,7 @@ msgstr "تحديث الحالة"
 
 #: includes/class-goturtle-wc-admin.php:591
 msgid "Cancel this shipment in GoTurtle?"
-msgstr "هل تريد إلغاء هذه الشحنة في جو ترتل؟"
+msgstr "هل تريد إلغاء هذه الشحنة في جو تيرتل؟"
 
 #: includes/class-goturtle-wc-admin.php:591
 msgid "Cancel shipment"
@@ -328,7 +328,7 @@ msgstr "إرسال مرة أخرى كشحنة جديدة"
 
 #: includes/class-goturtle-wc-admin.php:600
 msgid "Not sent to GoTurtle"
-msgstr "لم يُرسل إلى جو ترتل"
+msgstr "لم يُرسل إلى جو تيرتل"
 
 #. translators: %s: human time difference, e.g. "5 mins".
 #: includes/class-goturtle-wc-admin.php:603
@@ -338,13 +338,13 @@ msgstr "ستُعاد المحاولة تلقائيًا خلال %s."
 
 #: includes/class-goturtle-wc-admin.php:606
 msgid "This order has not been sent to GoTurtle yet."
-msgstr "هذا الطلب لم يُرسل إلى جو ترتل بعد."
+msgstr "هذا الطلب لم يُرسل إلى جو تيرتل بعد."
 
 #: includes/class-goturtle-wc-admin.php:608
 #: includes/class-goturtle-wc-admin.php:702
 #: includes/class-goturtle-wc-admin.php:732
 msgid "Send to GoTurtle"
-msgstr "إرسال إلى جو ترتل"
+msgstr "إرسال إلى جو تيرتل"
 
 #: includes/class-goturtle-wc-admin.php:622
 msgid "Order not found."
@@ -352,13 +352,13 @@ msgstr "الطلب غير موجود."
 
 #: includes/class-goturtle-wc-admin.php:632
 msgid "The order was sent to GoTurtle."
-msgstr "تم إرسال الطلب إلى جو ترتل."
+msgstr "تم إرسال الطلب إلى جو تيرتل."
 
 #. translators: %s: error message.
 #: includes/class-goturtle-wc-admin.php:636
 #, php-format
 msgid "GoTurtle did not answer (%s). The order will be retried automatically."
-msgstr "جو ترتل لم يرد (%s). ستُعاد محاولة إرسال الطلب تلقائيًا."
+msgstr "جو تيرتل لم يرد (%s). ستُعاد محاولة إرسال الطلب تلقائيًا."
 
 #: includes/class-goturtle-wc-admin.php:647
 msgid "The shipment status is up to date."
@@ -370,28 +370,28 @@ msgstr "أُلغيت من ووكومرس"
 
 #: includes/class-goturtle-wc-admin.php:656
 msgid "The shipment was cancelled in GoTurtle."
-msgstr "تم إلغاء الشحنة في جو ترتل."
+msgstr "تم إلغاء الشحنة في جو تيرتل."
 
 #: includes/class-goturtle-wc-admin.php:668
 #: includes/class-goturtle-wc-admin.php:797
 msgid "GoTurtle returned an unexpected label address."
-msgstr "جو ترتل أعاد عنوانًا غير متوقع للبوليصة."
+msgstr "جو تيرتل أعاد عنوانًا غير متوقع للبوليصة."
 
 #: includes/class-goturtle-wc-admin.php:733
 msgid "Print GoTurtle labels"
-msgstr "طباعة بوالص جو ترتل"
+msgstr "طباعة بوالص جو تيرتل"
 
 #. translators: %d: number of orders.
 #: includes/class-goturtle-wc-admin.php:767
 #, php-format
 msgid "%d order is being sent to GoTurtle."
 msgid_plural "%d orders are being sent to GoTurtle."
-msgstr[0] "لا توجد طلبات تُرسل إلى جو ترتل."
-msgstr[1] "جارٍ إرسال طلب واحد إلى جو ترتل."
-msgstr[2] "جارٍ إرسال طلبين إلى جو ترتل."
-msgstr[3] "جارٍ إرسال %d طلبات إلى جو ترتل."
-msgstr[4] "جارٍ إرسال %d طلبًا إلى جو ترتل."
-msgstr[5] "جارٍ إرسال %d طلب إلى جو ترتل."
+msgstr[0] "لا توجد طلبات تُرسل إلى جو تيرتل."
+msgstr[1] "جارٍ إرسال طلب واحد إلى جو تيرتل."
+msgstr[2] "جارٍ إرسال طلبين إلى جو تيرتل."
+msgstr[3] "جارٍ إرسال %d طلبات إلى جو تيرتل."
+msgstr[4] "جارٍ إرسال %d طلبًا إلى جو تيرتل."
+msgstr[5] "جارٍ إرسال %d طلب إلى جو تيرتل."
 
 #. translators: %d: number of orders.
 #: includes/class-goturtle-wc-admin.php:773
@@ -407,7 +407,7 @@ msgstr[5] "تم تخطي %d طلب لأن لها شحنات بالفعل."
 
 #: includes/class-goturtle-wc-admin.php:789
 msgid "None of the selected orders has a GoTurtle shipment yet."
-msgstr "لا يوجد بين الطلبات المحددة طلب له شحنة في جو ترتل بعد."
+msgstr "لا يوجد بين الطلبات المحددة طلب له شحنة في جو تيرتل بعد."
 
 #. translators: %d: number of labels.
 #: includes/class-goturtle-wc-admin.php:803
@@ -435,19 +435,19 @@ msgstr "لم يُرسل"
 
 #: includes/class-goturtle-wc-api.php:44
 msgid "Add your GoTurtle API key in WooCommerce → GoTurtle first."
-msgstr "أضف مفتاح API الخاص بجو ترتل من ووكومرس ← جو ترتل أولًا."
+msgstr "أضف مفتاح API الخاص بجو تيرتل من ووكومرس ← جو تيرتل أولًا."
 
 #. translators: %s: technical error message.
 #: includes/class-goturtle-wc-api.php:68
 #, php-format
 msgid "GoTurtle could not be reached: %s"
-msgstr "تعذّر الوصول إلى جو ترتل: %s"
+msgstr "تعذّر الوصول إلى جو تيرتل: %s"
 
 #. translators: %d: HTTP status code.
 #: includes/class-goturtle-wc-api.php:94
 #, php-format
 msgid "GoTurtle answered with HTTP %d."
-msgstr "جو ترتل ردّ بالرمز HTTP %d."
+msgstr "جو تيرتل ردّ بالرمز HTTP %d."
 
 #: includes/class-goturtle-wc-customer.php:53
 #: includes/class-goturtle-wc-customer.php:63
@@ -478,45 +478,45 @@ msgstr "تابع التوصيل لحظة بلحظة"
 
 #: includes/class-goturtle-wc-orders.php:99
 msgid "GoTurtle: the shipment is already with the courier and cannot be cancelled from here. Contact GoTurtle support to return it."
-msgstr "جو ترتل: الشحنة مع المندوب بالفعل ولا يمكن إلغاؤها من هنا. تواصل مع دعم جو ترتل لإرجاعها."
+msgstr "جو تيرتل: الشحنة مع المندوب بالفعل ولا يمكن إلغاؤها من هنا. تواصل مع دعم جو تيرتل لإرجاعها."
 
 #. translators: %s: error message.
 #: includes/class-goturtle-wc-orders.php:182
 #, php-format
 msgid "GoTurtle: the order could not be sent yet (%s). It will be retried automatically."
-msgstr "جو ترتل: تعذّر إرسال الطلب حتى الآن (%s). ستُعاد المحاولة تلقائيًا."
+msgstr "جو تيرتل: تعذّر إرسال الطلب حتى الآن (%s). ستُعاد المحاولة تلقائيًا."
 
 #. translators: %s: error message.
 #: includes/class-goturtle-wc-orders.php:188
 #, php-format
 msgid "GoTurtle: gave up sending this order after several attempts (%s). Use \"Send to GoTurtle\" to try again."
-msgstr "جو ترتل: توقفت محاولات إرسال هذا الطلب بعد عدة محاولات (%s). استخدم «إرسال إلى جو ترتل» للمحاولة مرة أخرى."
+msgstr "جو تيرتل: توقفت محاولات إرسال هذا الطلب بعد عدة محاولات (%s). استخدم «إرسال إلى جو تيرتل» للمحاولة مرة أخرى."
 
 #. translators: %s: tracking number.
 #: includes/class-goturtle-wc-orders.php:259
 #, php-format
 msgid "GoTurtle: linked to the existing shipment %s (same order number)."
-msgstr "جو ترتل: تم الربط بالشحنة الموجودة %s (نفس رقم الطلب)."
+msgstr "جو تيرتل: تم الربط بالشحنة الموجودة %s (نفس رقم الطلب)."
 
 #. translators: %s: tracking number.
 #: includes/class-goturtle-wc-orders.php:262
 #, php-format
 msgid "GoTurtle: shipment created, tracking number %s."
-msgstr "جو ترتل: تم إنشاء الشحنة، رقم التتبع %s."
+msgstr "جو تيرتل: تم إنشاء الشحنة، رقم التتبع %s."
 
 #. translators: %s: error message.
 #: includes/class-goturtle-wc-orders.php:288
 #, php-format
 msgid "GoTurtle: the order was not sent — %s"
-msgstr "جو ترتل: لم يُرسل الطلب — %s"
+msgstr "جو تيرتل: لم يُرسل الطلب — %s"
 
 #: includes/class-goturtle-wc-orders.php:301
 msgid "GoTurtle could not recognise the delivery area. Add the district name (for example \"Nasr City\" or \"مدينة نصر\") to the shipping address and send again."
-msgstr "لم يتعرّف جو ترتل على منطقة التوصيل. أضف اسم الحي (مثل «مدينة نصر» أو \"Nasr City\") إلى عنوان الشحن ثم أرسل مرة أخرى."
+msgstr "لم يتعرّف جو تيرتل على منطقة التوصيل. أضف اسم الحي (مثل «مدينة نصر» أو \"Nasr City\") إلى عنوان الشحن ثم أرسل مرة أخرى."
 
 #: includes/class-goturtle-wc-orders.php:303
 msgid "GoTurtle does not deliver to this area at the moment."
-msgstr "جو ترتل لا يوصّل إلى هذه المنطقة حاليًا."
+msgstr "جو تيرتل لا يوصّل إلى هذه المنطقة حاليًا."
 
 #: includes/class-goturtle-wc-orders.php:305
 msgid "The customer phone is not a valid Egyptian mobile number (01XXXXXXXXX). Correct it on the order and send again."
@@ -524,15 +524,15 @@ msgstr "هاتف العميل ليس رقم موبايل مصريًا صحيحً
 
 #: includes/class-goturtle-wc-orders.php:307
 msgid "Your GoTurtle account has no pickup location yet. Add one in the GoTurtle Brand portal."
-msgstr "حسابك في جو ترتل ليس له عنوان استلام بعد. أضف عنوانًا من بوابة البراند في جو ترتل."
+msgstr "حسابك في جو تيرتل ليس له عنوان استلام بعد. أضف عنوانًا من بوابة البراند في جو تيرتل."
 
 #: includes/class-goturtle-wc-orders.php:309
 msgid "Your GoTurtle account is not active yet. Contact GoTurtle to activate it."
-msgstr "حسابك في جو ترتل غير مفعّل بعد. تواصل مع جو ترتل لتفعيله."
+msgstr "حسابك في جو تيرتل غير مفعّل بعد. تواصل مع جو تيرتل لتفعيله."
 
 #: includes/class-goturtle-wc-orders.php:312
 msgid "GoTurtle rejected the API key. Check it in WooCommerce → GoTurtle."
-msgstr "جو ترتل رفض مفتاح API. راجعه من ووكومرس ← جو ترتل."
+msgstr "جو تيرتل رفض مفتاح API. راجعه من ووكومرس ← جو تيرتل."
 
 #: includes/class-goturtle-wc-orders.php:315
 msgid "The API key is not allowed to do this. Create a key with the orders.create, orders.read and orders.cancel permissions."
@@ -540,7 +540,7 @@ msgstr "مفتاح API لا يملك صلاحية هذا الإجراء. أنش�
 
 #: includes/class-goturtle-wc-orders.php:348
 msgid "The order has no customer phone number. GoTurtle needs an Egyptian mobile number to deliver."
-msgstr "الطلب لا يحتوي على رقم هاتف للعميل. جو ترتل يحتاج رقم موبايل مصريًا للتوصيل."
+msgstr "الطلب لا يحتوي على رقم هاتف للعميل. جو تيرتل يحتاج رقم موبايل مصريًا للتوصيل."
 
 #: includes/class-goturtle-wc-orders.php:362
 msgid "The order has no delivery address."
@@ -559,7 +559,7 @@ msgstr "أُلغي الطلب في ووكومرس"
 #: includes/class-goturtle-wc-orders.php:489
 #: includes/class-goturtle-wc-orders.php:623
 msgid "This order has no GoTurtle shipment."
-msgstr "هذا الطلب ليس له شحنة في جو ترتل."
+msgstr "هذا الطلب ليس له شحنة في جو تيرتل."
 
 #: includes/class-goturtle-wc-orders.php:494
 msgid "The shipment was already picked up and cannot be cancelled any more."
@@ -569,19 +569,19 @@ msgstr "تم استلام الشحنة بالفعل ولم يعد إلغاؤها
 #: includes/class-goturtle-wc-orders.php:497
 #, php-format
 msgid "GoTurtle: the shipment could not be cancelled — %s"
-msgstr "جو ترتل: تعذّر إلغاء الشحنة — %s"
+msgstr "جو تيرتل: تعذّر إلغاء الشحنة — %s"
 
 #. translators: 1: shipment status, 2: reason, e.g. "customer did not answer".
 #: includes/class-goturtle-wc-orders.php:565
 #, php-format
 msgid "GoTurtle: %1$s (%2$s)."
-msgstr "جو ترتل: %1$s (%2$s)."
+msgstr "جو تيرتل: %1$s (%2$s)."
 
 #. translators: %s: shipment status.
 #: includes/class-goturtle-wc-orders.php:568
 #, php-format
 msgid "GoTurtle: %s."
-msgstr "جو ترتل: %s."
+msgstr "جو تيرتل: %s."
 
 #: includes/class-goturtle-wc-orders.php:599
 msgid "customer did not answer"
@@ -629,7 +629,7 @@ msgstr "سبب آخر"
 
 #: includes/class-goturtle-wc-settings.php:120
 msgid "The GoTurtle address is not a valid URL."
-msgstr "عنوان جو ترتل ليس رابطًا صحيحًا."
+msgstr "عنوان جو تيرتل ليس رابطًا صحيحًا."
 
 #: includes/class-goturtle-wc-settings.php:130
 msgid "That is a publishable key for website widgets. The plugin needs a secret API key (it starts with gt_live_)."
@@ -713,7 +713,7 @@ msgstr "تالفة"
 
 #: includes/class-goturtle-wc-shipping-method.php:28
 msgid "Charges the live GoTurtle delivery fee for the customer's area. If GoTurtle cannot be reached the fallback price is used."
-msgstr "يحصّل رسوم توصيل جو ترتل الفعلية لمنطقة العميل. إذا تعذّر الوصول إلى جو ترتل يُستخدم السعر البديل."
+msgstr "يحصّل رسوم توصيل جو تيرتل الفعلية لمنطقة العميل. إذا تعذّر الوصول إلى جو تيرتل يُستخدم السعر البديل."
 
 #: includes/class-goturtle-wc-shipping-method.php:43
 msgid "Name shown to the customer"
@@ -733,7 +733,7 @@ msgstr "إضافة على الرسوم الفعلية"
 
 #: includes/class-goturtle-wc-shipping-method.php:60
 msgid "A fixed amount added to (or, when negative, taken off) the GoTurtle fee, in your store currency."
-msgstr "مبلغ ثابت يُضاف إلى رسوم جو ترتل (أو يُخصم منها إذا كان سالبًا) بعملة متجرك."
+msgstr "مبلغ ثابت يُضاف إلى رسوم جو تيرتل (أو يُخصم منها إذا كان سالبًا) بعملة متجرك."
 
 #: includes/class-goturtle-wc-shipping-method.php:64
 msgid "Cash on delivery fee"
@@ -741,7 +741,7 @@ msgstr "رسوم الدفع عند الاستلام"
 
 #: includes/class-goturtle-wc-shipping-method.php:66
 msgid "Include GoTurtle's cash collection fee in the price"
-msgstr "إضافة رسوم تحصيل النقدية الخاصة بجو ترتل إلى السعر"
+msgstr "إضافة رسوم تحصيل النقدية الخاصة بجو تيرتل إلى السعر"
 
 #: includes/class-goturtle-wc-shipping-method.php:68
 msgid "The payment method is not known yet when the price is shown, so with this on the collection fee is added for every customer."
