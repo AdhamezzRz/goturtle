@@ -36,7 +36,7 @@ export default function IntegrationsHubPage() {
     { key: 'custom', to: '/brand/integrations/custom', icon: <Globe className="h-5 w-5" /> },
     { key: 'wordpress', to: '/brand/integrations/wordpress', icon: <Blocks className="h-5 w-5" /> },
     { key: 'widgets', to: '/brand/integrations/widgets', icon: <LayoutGrid className="h-5 w-5" /> },
-    { key: 'api', to: '/brand/developers', icon: <Code2 className="h-5 w-5" /> },
+    { key: 'api', to: '/brand/integrations/api-guide', icon: <Code2 className="h-5 w-5" /> },
   ];
 
   return (

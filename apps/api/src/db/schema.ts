@@ -2640,3 +2640,68 @@ export const heroIncidentPositions = mysqlTable(
   },
   (t) => [index('hincpos_incident_time_idx').on(t.incidentId, t.recordedAt)],
 );
+
+// ============================================================================
+// Storefront integrations (WordPress plugin, website widgets, public API) — migration 0013
+// ============================================================================
+
+/**
+ * Publishable keys: safe to put in page source. They only open the read-only
+ * widget endpoints (delivery-fee quote + areas), are limited to the listed
+ * browser origins and to a per-minute budget. Stored in clear — they are public.
+ */
+export const publishableKeys = mysqlTable(
+  'publishable_keys',
+  {
+    id: id(),
+    brandId: ref().notNull().references(() => brands.id, { onDelete: 'cascade' }),
+    name: varchar({ length: 120 }).notNull(),
+    publicKey: varchar({ length: 64 }).notNull().unique(), // gt_pk_…
+    allowedOrigins: jsonOf<string[]>().notNull(), // ["https://shop.example.com", "https://*.example.com"]
+    rateLimitPerMinute: int().notNull().default(60),
+    lastUsedAt: ts(),
+    lastOrigin: varchar({ length: 191 }),
+    revokedAt: ts(),
+    createdById: ref(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('pubkey_brand_idx').on(t.brandId)],
+);
+
+/** `Idempotency-Key` on POST /orders: one row per (brand, key); a replay returns the first order. */
+export const idempotencyKeys = mysqlTable(
+  'idempotency_keys',
+  {
+    id: id(),
+    brandId: ref().notNull().references(() => brands.id, { onDelete: 'cascade' }),
+    idemKey: varchar({ length: 120 }).notNull(),
+    requestHash: varchar({ length: 64 }).notNull(), // sha256 of the canonical request body
+    orderId: ref(), // null while the first request is still running
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('idem_brand_key_uq').on(t.brandId, t.idemKey), index('idem_created_idx').on(t.createdAt)],
+);
+
+/** A store plugin (e.g. GoTurtle for WooCommerce) that connected with an API key. */
+export const pluginConnections = mysqlTable(
+  'plugin_connections',
+  {
+    id: id(),
+    brandId: ref().notNull().references(() => brands.id, { onDelete: 'cascade' }),
+    apiKeyId: ref(),
+    platform: varchar({ length: 40 }).notNull(), // WOOCOMMERCE
+    siteUrl: varchar({ length: 191 }).notNull(),
+    pluginVersion: varchar({ length: 20 }),
+    platformVersion: varchar({ length: 40 }),
+    cmsVersion: varchar({ length: 40 }),
+    phpVersion: varchar({ length: 20 }),
+    locale: varchar({ length: 20 }),
+    webhookEndpointId: ref().references(() => webhookEndpoints.id, { onDelete: 'set null' }),
+    webhookError: varchar({ length: 300 }),
+    status: varchar({ length: 20 }).notNull().default('CONNECTED'), // CONNECTED | DISCONNECTED
+    lastSeenAt: createdAt(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex('plugconn_site_uq').on(t.brandId, t.platform, t.siteUrl)],
+);

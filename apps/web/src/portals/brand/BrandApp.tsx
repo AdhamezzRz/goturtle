@@ -41,6 +41,10 @@ const p = {
   Inbound: lazy(() => import('@/features/expansion/brand/InboundPage')),
   Fulfilment: lazy(() => import('@/features/expansion/brand/FulfilmentPage')),
   CustomIntegrations: lazy(() => import('./pages/integrations/custom/CustomIntegrationsPage')), // universal connector
+  // Store plugin, website widgets and the API guide
+  WordPress: lazy(() => import('./pages/integrations/wordpress/WordPressPage')),
+  Widgets: lazy(() => import('./pages/integrations/widgets/WidgetsPage')),
+  ApiGuide: lazy(() => import('./pages/integrations/developer/ApiGuidePage')),
 };
 
 export default function BrandApp() {
@@ -139,6 +143,9 @@ export default function BrandApp() {
           <Route path="fulfilment" element={<p.Fulfilment />} />
           <Route path="integrations/custom" element={<p.CustomIntegrations />} /> {/* universal connector */}
           <Route path="integrations/custom/:id" element={<p.CustomIntegrations />} />
+          <Route path="integrations/wordpress" element={<p.WordPress />} />
+          <Route path="integrations/widgets" element={<p.Widgets />} />
+          <Route path="integrations/api-guide" element={<p.ApiGuide />} />
           <Route path="*" element={<Navigate to="/brand" replace />} />
         </Routes>
       </Suspense>

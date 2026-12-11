@@ -5,12 +5,14 @@ import { join, resolve } from 'node:path';
 import { Logger, ValidationPipe, VersioningType, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
 import compression from 'compression';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { runMigrations } from './db/migrate';
+import { storefrontCrossOrigin } from './modules/storefront/widget-http';
+import { buildOpenApiDocument, openApiDocument, registerOpenApiSource } from './openapi';
 
 const log = new Logger('GoTurtle');
 
@@ -40,6 +42,8 @@ export function configureApp(app: NestExpressApplication) {
   });
   const docsCsp = helmet({ contentSecurityPolicy: false, crossOriginEmbedderPolicy: false });
   app.use((req: Request, res: Response, next: NextFunction) => (req.path.startsWith('/api/docs') ? docsCsp : strictCsp)(req, res, next));
+  // Website widgets are embedded on merchants' own sites: public CORS without credentials (after helmet, before static files).
+  app.use(storefrontCrossOrigin);
   app.use(compression());
   app.use(express.json({ limit: '5mb', verify: (req, _res, buf) => ((req as Request & { rawBody?: Buffer }).rawBody = buf) }));
   app.use(express.urlencoded({ extended: true, limit: '5mb' }));
@@ -58,26 +62,11 @@ export function configureApp(app: NestExpressApplication) {
     }),
   );
   app.enableShutdownHooks();
+  registerOpenApiSource(app);
 }
 
 function setupSwagger(app: INestApplication) {
-  const doc = new DocumentBuilder()
-    .setTitle('GoTurtle Logistics API')
-    .setDescription(
-      [
-        'REST API for the GoTurtle last-mile ERP: orders, pickups, dispatch, heroes, cash, finance, tracking and integrations.',
-        '',
-        '**Brands / integrations** authenticate with an API key: `X-Api-Key: gt_live_…` (create one in the Brand portal → Developers).',
-        '**Portals** authenticate with `Authorization: Bearer <accessToken>` from `POST /api/v1/auth/login`.',
-        'Money is always an integer number of **piasters** (`…Cents`, 1 EGP = 100). Times are ISO-8601 UTC.',
-        'Webhooks are signed: `X-GoTurtle-Signature: t=<unix>,v1=<hex hmac-sha256(secret, t + "." + body)>`.',
-      ].join('\n'),
-    )
-    .setVersion('1.2')
-    .addBearerAuth()
-    .addApiKey({ type: 'apiKey', name: 'X-Api-Key', in: 'header' }, 'apiKey')
-    .build();
-  const document = SwaggerModule.createDocument(app, doc);
+  const document = openApiDocument() ?? buildOpenApiDocument(app);
   SwaggerModule.setup('api/docs', app, document, { jsonDocumentUrl: 'api/docs/openapi.json', customSiteTitle: 'GoTurtle API' });
 }
 

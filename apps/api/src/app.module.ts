@@ -47,6 +47,7 @@ import { MarketModule } from './modules/market/market.module'; // v1.2 market
 import { SecurityModule } from './modules/security/security.module'; // v1.2 security
 import { Money2Module } from './modules/payouts/money2.module'; // v1.2 money
 import { IncidentsModule } from './modules/incidents/incidents.module'; // hero safety
+import { StorefrontModule } from './modules/storefront/storefront.module'; // WordPress plugin, website widgets, developer reference
 
 @Module({
   imports: [
@@ -96,6 +97,7 @@ import { IncidentsModule } from './modules/incidents/incidents.module'; // hero 
     Money2Module, // v1.2 money
     ExpansionModule, // v1.2 expansion
     IncidentsModule, // hero safety
+    StorefrontModule, // WordPress plugin, website widgets, developer reference
   ],
   providers: [
     BootstrapService,
